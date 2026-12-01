@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import type { Express } from 'express';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { OAuth2Client } from 'google-auth-library';
@@ -6,10 +7,30 @@ import { createApp } from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { User } from '../src/models/User.js';
 import { OAuthHandoffCode } from '../src/models/OAuthHandoffCode.js';
+import { invalidateAuthSettingsCache } from '../src/services/authSettingsService.js';
 import crypto from 'crypto';
 
+const getSetCookies = (raw: string | string[] | undefined): string[] => {
+  if (Array.isArray(raw)) return raw;
+  return raw ? [raw] : [];
+};
+
+const getLocationHeader = (res: request.Response): string => {
+  const location = res.headers.location;
+  expect(typeof location === 'string' && location.length > 0).toBe(true);
+  return location as string;
+};
+
+const restoreEnvVar = (key: string, originalValue: string | undefined): void => {
+  if (originalValue === undefined) {
+    delete process.env[key];
+  } else {
+    process.env[key] = originalValue;
+  }
+};
+
 describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
-  let app: any;
+  let app: Express;
   const createdEmails: string[] = [];
   const origEnv = {
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
@@ -39,10 +60,10 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
     if (createdEmails.length > 0) {
       await User.deleteMany({ email: { $in: createdEmails } });
     }
-    process.env.GOOGLE_CLIENT_ID = origEnv.GOOGLE_CLIENT_ID;
-    process.env.GOOGLE_CLIENT_SECRET = origEnv.GOOGLE_CLIENT_SECRET;
-    process.env.GOOGLE_CALLBACK_URL = origEnv.GOOGLE_CALLBACK_URL;
-    process.env.FRONTEND_URL = origEnv.FRONTEND_URL;
+    restoreEnvVar('GOOGLE_CLIENT_ID', origEnv.GOOGLE_CLIENT_ID);
+    restoreEnvVar('GOOGLE_CLIENT_SECRET', origEnv.GOOGLE_CLIENT_SECRET);
+    restoreEnvVar('GOOGLE_CALLBACK_URL', origEnv.GOOGLE_CALLBACK_URL);
+    restoreEnvVar('FRONTEND_URL', origEnv.FRONTEND_URL);
     await disconnectDB();
   });
 
@@ -52,11 +73,13 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
       : '/api/auth/google';
     const initRes = await request(app).get(url);
     expect(initRes.status).toBe(302);
-    const location = initRes.headers.location as string;
-    const setCookies = initRes.headers['set-cookie'] as string[];
+    const location = getLocationHeader(initRes);
+    const setCookies = getSetCookies(initRes.headers['set-cookie']);
     const stateCookie = setCookies.find((c) => c.startsWith('tripzobox_oauth_state='));
+    expect(stateCookie).toBeTruthy();
     const authUrl = new URL(location);
-    const state = authUrl.searchParams.get('state') as string;
+    const state = authUrl.searchParams.get('state') || '';
+    expect(state).toBeTruthy();
     return { initRes, location, authUrl, state, stateCookie: stateCookie! };
   };
 
@@ -104,7 +127,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
 
     expect(cbRes.status).toBe(302);
     expect(cbRes.headers.location).toContain('http://localhost:5173/login?oauth_error=cancelled');
-    const cookies = (cbRes.headers['set-cookie'] || []) as string[];
+    const cookies = getSetCookies(cbRes.headers['set-cookie']);
     expect(cookies.some((c) => c.startsWith('tripzobox_token='))).toBe(false);
   });
 
@@ -145,7 +168,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
 
     expect(cbRes.status).toBe(302);
     expect(cbRes.headers.location).toContain('oauth_error=unverified_email');
-    const cookies = (cbRes.headers['set-cookie'] || []) as string[];
+    const cookies = getSetCookies(cbRes.headers['set-cookie']);
     expect(cookies.some((c) => c.startsWith('tripzobox_token='))).toBe(false);
   });
 
@@ -184,7 +207,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
     expect(cbRes1.headers.location).not.toContain('mock-id-token');
 
     // Extract temporary single-use code from redirect URL
-    const redirectUrl1 = new URL(cbRes1.headers.location);
+    const redirectUrl1 = new URL(getLocationHeader(cbRes1));
     const handoffCode1 = redirectUrl1.searchParams.get('code');
     expect(handoffCode1).toBeTruthy();
     expect(handoffCode1!.length).toBeGreaterThan(20);
@@ -237,7 +260,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
     expect(altMountRes.status).toBe(200);
     expect(altMountRes.body.data.token).toBeTruthy();
 
-    const cookies1 = (cbRes1.headers['set-cookie'] || []) as string[];
+    const cookies1 = getSetCookies(cbRes1.headers['set-cookie']);
     const authCookie1 = cookies1.find((c) => c.startsWith('tripzobox_token='));
     expect(authCookie1).toBeDefined();
     expect(authCookie1).toContain('HttpOnly');
@@ -278,7 +301,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
     // 3. Logout clears auth cookie
     const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', authCookie1!);
     expect(logoutRes.status).toBe(200);
-    const logoutCookies = (logoutRes.headers['set-cookie'] || []) as string[];
+    const logoutCookies = getSetCookies(logoutRes.headers['set-cookie']);
     expect(logoutCookies.some((c) => c.startsWith('tripzobox_token=;'))).toBe(true);
   });
 
@@ -347,7 +370,7 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
 
     expect(suspendedCb.status).toBe(302);
     expect(suspendedCb.headers.location).toContain('oauth_error=suspended');
-    const suspendedCookies = (suspendedCb.headers['set-cookie'] || []) as string[];
+    const suspendedCookies = getSetCookies(suspendedCb.headers['set-cookie']);
     expect(suspendedCookies.some((c) => c.startsWith('tripzobox_token='))).toBe(false);
   });
 
@@ -437,12 +460,18 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
   });
 
   it('GET /api/auth/google redirects 302 immediately even if MongoDB is still connecting on cold start', async () => {
-    const readyStateSpy = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(2 as any);
-    const res = await request(app).get('/api/auth/google');
-    readyStateSpy.mockRestore();
+    invalidateAuthSettingsCache();
+    const readyStateSpy = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(2);
+    let res: request.Response;
+    try {
+      res = await request(app).get('/api/auth/google');
+    } finally {
+      readyStateSpy.mockRestore();
+      invalidateAuthSettingsCache();
+    }
 
     expect(res.status).toBe(302);
-    const authUrl = new URL(res.headers.location as string);
+    const authUrl = new URL(getLocationHeader(res));
     expect(authUrl.origin).toBe('https://accounts.google.com');
   });
 });
