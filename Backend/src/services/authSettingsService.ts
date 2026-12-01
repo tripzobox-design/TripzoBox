@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { AuthSettings, IAuthSettings } from '../models/AuthSettings.js';
 import { AdminAuditLog } from '../models/AdminAuditLog.js';
 import { config } from '../config/env.js';
@@ -135,6 +136,22 @@ export const getPublicAuthConfig = async (): Promise<PublicAuthConfig> => {
     smsOtp: Boolean(settings.smsOtp?.enabled),
     apple: Boolean(settings.appleAuth?.enabled),
   };
+};
+
+/**
+ * Resolve Google Sign-In enabled state without stalling cold-start OAuth initiation
+ * if MongoDB is still finishing its initial connection handshake.
+ */
+export const isGoogleAuthEnabledOnInit = async (): Promise<boolean> => {
+  const now = Date.now();
+  if (cachedSettings && now - lastCacheTime < CACHE_TTL_MS) {
+    return Boolean(cachedSettings.googleAuth?.enabled);
+  }
+  if (mongoose.connection.readyState === 1) {
+    const settings = await getAuthSettings();
+    return Boolean(settings.googleAuth?.enabled);
+  }
+  return process.env.GOOGLE_AUTH_ENABLED !== 'false';
 };
 
 export interface AdminAuthSettingsView {

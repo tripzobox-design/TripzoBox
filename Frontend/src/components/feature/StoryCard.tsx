@@ -99,11 +99,11 @@ export const StoryCard: React.FC<StoryCardProps> = ({
     return (
       <div
         onClick={() => navigate(`/stories/${story.slug}`)}
-        className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 sm:p-5 bg-white rounded-2xl border border-border shadow-subtle hover:shadow-card hover:border-primary/40 transition-all duration-200 gap-3.5 sm:gap-4 text-left cursor-pointer w-full"
+        className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between p-3 sm:p-5 bg-white rounded-2xl border border-border shadow-subtle hover:shadow-card hover:border-primary/40 transition-all duration-200 gap-3 sm:gap-4 text-left cursor-pointer w-full min-w-0 overflow-hidden"
       >
-        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
+        <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
           {/* Landscape Thumbnail (Matching Diary Screen) */}
-          <div className="relative w-28 h-20 sm:w-36 sm:h-24 rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
+          <div className="relative w-20 min-[380px]:w-28 h-20 sm:w-36 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
             <img
               src={story.coverImageUrl}
               alt={story.title}
@@ -136,9 +136,9 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           </div>
 
           {/* Content (Title, Meta line, Snippet) */}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="font-heading font-bold text-sm sm:text-base text-gray-900 group-hover:text-primary transition-colors truncate">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <h4 className="font-heading font-bold text-xs sm:text-base text-gray-900 group-hover:text-primary transition-colors line-clamp-2 sm:truncate flex-1 min-w-0">
                 {story.title}
               </h4>
               <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-emerald-700 shrink-0">
@@ -151,41 +151,41 @@ export const StoryCard: React.FC<StoryCardProps> = ({
             </div>
 
             {/* Metadata line with icons (Matching Diary Screen) */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-text-muted mt-1">
-              <span className="flex items-center gap-1 text-primary font-medium truncate">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:gap-2 text-[11px] sm:text-xs text-text-muted mt-1 min-w-0">
+              <span className="inline-flex items-center gap-1 text-primary font-medium min-w-0 max-w-full">
                 <MapPin className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
                 <span className="truncate">{story.destination}</span>
               </span>
-              <span className="w-1 h-1 rounded-full bg-border" />
-              <span className="flex items-center gap-1">
+              <span className="w-1 h-1 rounded-full bg-border shrink-0" />
+              <span className="inline-flex items-center gap-1 shrink-0">
                 <Calendar className="w-3.5 h-3.5 text-text-subtle shrink-0" />
                 <span>{story.days || 3}d</span>
               </span>
-              <span className="w-1 h-1 rounded-full bg-border" />
-              <span className="flex items-center gap-1 text-text-muted shrink-0">
+              <span className="w-1 h-1 rounded-full bg-border shrink-0" />
+              <span className="inline-flex items-center gap-1 text-text-muted shrink-0">
                 <Camera className="w-3.5 h-3.5 text-text-subtle shrink-0" />
                 <span>{story.photosCount || 28} photos</span>
               </span>
             </div>
 
             {/* Description Snippet (matching Diary style) */}
-            <p className="text-xs sm:text-sm text-text-muted mt-2 line-clamp-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-text-muted mt-1.5 sm:mt-2 line-clamp-2 leading-relaxed break-words">
               {story.summary || (Array.isArray(story.fullContent) ? story.fullContent[0] : '')}
             </p>
           </div>
         </div>
 
         {/* Footer / Action on Desktop & Mobile */}
-        <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 shrink-0">
-          <div className="flex items-center gap-1.5 sm:hidden">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 shrink-0 min-w-0">
+          <div className="flex items-center gap-1.5 sm:hidden min-w-0 flex-1">
             <Avatar src={story.author.avatarUrl} name={story.author.name} size="xs" />
-            <span className="text-[11px] font-medium text-gray-700 truncate max-w-[100px]">
+            <span className="text-[11px] font-medium text-gray-700 truncate min-w-0">
               {story.author.name}
             </span>
           </div>
           <button
             type="button"
-            className="border border-border hover:border-primary/60 px-4 py-1.5 rounded-full text-xs font-semibold text-text hover:text-primary hover:bg-light-bg transition-all shadow-xs ml-auto sm:ml-0"
+            className="border border-border hover:border-primary/60 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold text-text hover:text-primary hover:bg-light-bg transition-all shadow-xs ml-auto sm:ml-0 shrink-0 whitespace-nowrap"
           >
             Read Story
           </button>

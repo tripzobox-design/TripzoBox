@@ -93,6 +93,21 @@ export const createApp = (): Express => {
   // Serve static uploaded files
   app.use('/uploads', express.static(config.uploadDir));
 
+  // Root endpoint for platform readiness / Render default health checks
+  app.get('/', (req: Request, res: Response) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    sendSuccess(
+      res,
+      {
+        service: 'TripzoBox API Server',
+        status: dbConnected ? 'healthy' : 'starting',
+        database: dbConnected ? 'connected' : 'connecting',
+        timestamp: new Date().toISOString(),
+      },
+      'TripzoBox API Server Running'
+    );
+  });
+
   // Health check endpoint (Readiness: requires active database connection)
   app.get('/health', (req: Request, res: Response) => {
     const isDbConnected = mongoose.connection.readyState === 1;

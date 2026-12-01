@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
+import mongoose from 'mongoose';
 import { OAuth2Client } from 'google-auth-library';
 import { createApp } from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
@@ -421,5 +422,27 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
       .set('Authorization', `Bearer ${loginRes.body.data.token}`);
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.email).toBe(email);
+  });
+
+  it('responds cleanly to GET / readiness probe and normalizes trailing slashes on callback URL', async () => {
+    const rootRes = await request(app).get('/');
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.body.success).toBe(true);
+
+    process.env.GOOGLE_CALLBACK_URL = 'https://tripzobox-api.onrender.com/api/auth/google/callback/';
+    const { authUrl } = await initiateGoogleAuth();
+    expect(authUrl.searchParams.get('redirect_uri')).toBe(
+      'https://tripzobox-api.onrender.com/api/auth/google/callback'
+    );
+  });
+
+  it('GET /api/auth/google redirects 302 immediately even if MongoDB is still connecting on cold start', async () => {
+    const readyStateSpy = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(2 as any);
+    const res = await request(app).get('/api/auth/google');
+    readyStateSpy.mockRestore();
+
+    expect(res.status).toBe(302);
+    const authUrl = new URL(res.headers.location as string);
+    expect(authUrl.origin).toBe('https://accounts.google.com');
   });
 });

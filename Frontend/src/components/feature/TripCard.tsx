@@ -72,14 +72,14 @@ export const TripCard: React.FC<TripCardProps> = ({
   const tagsList = trip.tags || trip.preferences.slice(0, 3);
   const formattedDate = formatTripDate(trip.startDate);
 
-  // Compact Mobile Card: Matches Travel Diary layout (Thumbnail on left, details on right, zero empty space)
+  // Compact Mobile Card: Matches Travel Diary layout (Thumbnail on left, details on right, zero overflow)
   const mobileDiaryStyleCard = (
     <div
       onClick={() => navigate(targetPath)}
-      className="sm:hidden group relative flex items-start gap-3 p-3 bg-white rounded-2xl border border-gray-200/90 shadow-2xs hover:shadow-card hover:border-emerald-500/40 transition-all duration-200 text-left cursor-pointer w-full overflow-hidden"
+      className="sm:hidden group relative flex items-start gap-2.5 min-[380px]:gap-3 p-2.5 min-[380px]:p-3 bg-white rounded-2xl border border-gray-200/90 shadow-2xs hover:shadow-card hover:border-emerald-500/40 transition-all duration-200 text-left cursor-pointer w-full min-w-0 max-w-full overflow-hidden"
     >
       {/* Left: Thumbnail matching Trip Diary */}
-      <div className="relative w-28 h-24 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-200 shadow-2xs">
+      <div className="relative w-20 min-[360px]:w-24 min-[400px]:w-28 h-24 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-200 shadow-2xs">
         <img
           src={trip.coverImageUrl}
           alt={trip.name}
@@ -112,12 +112,12 @@ export const TripCard: React.FC<TripCardProps> = ({
         )}
       </div>
 
-      {/* Right: Info Stack (All details packed cleanly, no empty space) */}
-      <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch">
-        <div>
+      {/* Right: Info Stack (All details packed cleanly, zero horizontal overflow) */}
+      <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch overflow-hidden">
+        <div className="min-w-0">
           {/* Row 1: Title & Rating */}
-          <div className="flex items-start justify-between gap-1.5">
-            <h4 className="font-heading font-bold text-xs text-gray-900 group-hover:text-primary transition-colors line-clamp-1 flex-1">
+          <div className="flex items-start justify-between gap-1.5 min-w-0">
+            <h4 className="font-heading font-bold text-xs text-gray-900 group-hover:text-primary transition-colors line-clamp-2 flex-1 min-w-0 leading-snug">
               {trip.name}
             </h4>
             <div className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full shrink-0 border border-emerald-200">
@@ -127,59 +127,69 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
 
           {/* Row 2: Destination */}
-          <div className="flex items-center gap-1 text-[11px] text-gray-600 mt-0.5">
-            <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-            <span className="font-medium text-gray-800 truncate">{trip.destination}</span>
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-gray-600 mt-0.5 min-w-0">
+            <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+              <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+              <span className="font-medium text-gray-800 truncate">{trip.destination}</span>
+            </span>
             {trip.startCity && (
-              <>
-                <span className="text-gray-300">·</span>
-                <span className="text-gray-400 text-[10px] truncate">From {trip.startCity}</span>
-              </>
+              <span className="text-gray-400 text-[10px] truncate max-w-full">
+                · From {trip.startCity}
+              </span>
             )}
           </div>
 
           {/* Row 3: Date & Spots Left */}
-          <div className="flex items-center gap-1.5 text-[10px] text-gray-500 mt-1">
-            <span className="flex items-center gap-0.5 text-gray-700 font-medium truncate">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-gray-500 mt-1 min-w-0">
+            <span className="inline-flex items-center gap-0.5 text-gray-700 font-medium min-w-0 max-w-full">
               <Calendar className="w-3 h-3 text-emerald-600 shrink-0" />
               <span className="truncate">{formattedDate}</span>
             </span>
-            <span className="w-1 h-1 rounded-full bg-gray-300" />
-            <span className="text-emerald-700 font-semibold shrink-0">
+            <span className="w-1 h-1 rounded-full bg-gray-300 shrink-0" />
+            <span className="text-emerald-700 font-semibold shrink-0 whitespace-nowrap">
               {spotsLeftText}
             </span>
           </div>
 
           {/* Row 4: Member Avatars & Organizer */}
-          <div className="flex items-center gap-1.5 mt-1 pt-1 border-t border-gray-100">
+          <div className="flex items-center gap-1.5 mt-1 pt-1 border-t border-gray-100 min-w-0">
             {trip.members.length > 0 && (
               <div className="flex -space-x-1 overflow-hidden shrink-0">
-                {trip.members.slice(0, 3).map((member, idx) => (
-                  <img
-                    key={member.id || idx}
-                    className="inline-block h-4 w-4 rounded-full ring-1 ring-white object-cover"
-                    src={member.avatarUrl}
-                    alt={member.name}
-                  />
-                ))}
+                {trip.members.slice(0, 3).map((member, idx) =>
+                  member.avatarUrl ? (
+                    <img
+                      key={member.id || idx}
+                      className="inline-block h-4 w-4 rounded-full ring-1 ring-white object-cover shrink-0 bg-emerald-100"
+                      src={member.avatarUrl}
+                      alt={member.name}
+                    />
+                  ) : (
+                    <span
+                      key={member.id || idx}
+                      className="inline-flex h-4 w-4 rounded-full ring-1 ring-white bg-[#0D5A46] text-white text-[8px] font-bold items-center justify-center shrink-0"
+                    >
+                      {(member.name || 'T').trim().charAt(0).toUpperCase()}
+                    </span>
+                  )
+                )}
               </div>
             )}
-            <span className="text-[10px] text-gray-500 truncate">
+            <span className="text-[10px] text-gray-500 truncate min-w-0 flex-1">
               by <span className="font-medium text-gray-700">{organizerDisplay}</span>
             </span>
           </div>
         </div>
 
         {/* Row 5: Price & Action Buttons */}
-        <div className="flex items-center justify-between gap-2 mt-1.5 pt-1 border-t border-gray-100">
-          <div className="flex items-baseline gap-0.5">
-            <span className="font-heading font-extrabold text-xs text-gray-900">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1.5 pt-1 border-t border-gray-100 min-w-0">
+          <div className="flex items-baseline gap-0.5 min-w-0">
+            <span className="font-heading font-extrabold text-xs text-gray-900 whitespace-nowrap">
               ₹{trip.budgetPerPerson.toLocaleString()}
             </span>
-            <span className="text-[9px] text-gray-400 font-normal">/person</span>
+            <span className="text-[9px] text-gray-400 font-normal shrink-0">/person</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 ml-auto shrink-0">
             {canShowDelete && (
               <button
                 type="button"
@@ -188,11 +198,11 @@ export const TripCard: React.FC<TripCardProps> = ({
                   e.stopPropagation();
                   onDelete?.(trip);
                 }}
-                className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-[10px] py-1 px-2 rounded-lg transition-all border border-red-200/80 active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-[10px] py-1 px-1.5 rounded-lg transition-all border border-red-200/80 active:scale-95 cursor-pointer disabled:opacity-50"
                 title="Delete this trip"
+                aria-label="Delete this trip"
               >
                 {isDeleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                <span className="hidden xs:inline">Delete</span>
               </button>
             )}
 
@@ -202,7 +212,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 e.stopPropagation();
                 navigate(targetPath);
               }}
-              className="inline-flex items-center gap-1 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-[10px] py-1 px-2.5 rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-[10px] py-1 px-2.5 rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <span>View Trip</span>
               <ArrowRight className="w-3 h-3" />

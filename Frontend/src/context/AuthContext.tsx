@@ -89,6 +89,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const hadAuthStatus = localStorage.getItem('tripzobox_auth_status') === 'true';
       const search = typeof window !== 'undefined' ? window.location.search : '';
       const isOAuthCallback = search.includes('oauth=') || search.includes('oauth_error=');
+      const hasOAuthHandoffCode = search.includes('oauth=google') && search.includes('code=');
+
+      // Let AuthPage complete single-use OAuth handoff code exchange without racing an unauthenticated /me call
+      if (hasOAuthHandoffCode) {
+        return;
+      }
 
       try {
         const fetchedUser = await authApi.getMe();

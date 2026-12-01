@@ -502,13 +502,13 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
         {/* ========================================================================= */}
         {/* MAIN CONTENT PANEL (Only this area scrolls inside on desktop) */}
         {/* ========================================================================= */}
-        <main className="flex-1 p-4 sm:p-8 lg:p-10 flex flex-col justify-start overflow-y-auto overflow-x-hidden h-full min-h-0">
+        <main className="flex-1 min-w-0 p-3 sm:p-8 lg:p-10 flex flex-col justify-start overflow-y-auto overflow-x-hidden h-full min-h-0">
           {/* Mobile Top Navigation Bar with Tabs Switcher & Logout */}
-          <div className="md:hidden flex items-center justify-between pb-3.5 mb-4 border-b border-gray-100 gap-2">
+          <div className="md:hidden flex flex-wrap items-center justify-between pb-3 mb-3.5 border-b border-gray-100 gap-2">
             {/* Left: Active Tab Indicator */}
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
               <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider shrink-0">Tab:</span>
-              <span className="text-sm font-bold text-gray-900 capitalize flex items-center gap-1.5 truncate">
+              <span className="text-sm font-bold text-gray-900 capitalize flex items-center gap-1.5 min-w-0 truncate">
                 {sidebarNavItems.find((i) => i.id === activeTab)?.icon && (
                   <span className="text-primary shrink-0">
                     {React.createElement(sidebarNavItems.find((i) => i.id === activeTab)!.icon, { className: 'w-4 h-4' })}
@@ -524,7 +524,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileTabsOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-600/30 bg-emerald-50/80 hover:bg-emerald-100 text-xs font-bold text-[#0D5A46] shadow-2xs transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-600/30 bg-emerald-50/80 hover:bg-emerald-100 text-xs font-bold text-[#0D5A46] shadow-2xs transition-all active:scale-95 cursor-pointer"
                 aria-label="Switch account tab"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-emerald-700" />
@@ -785,9 +785,9 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* 2. PROFILE TAB */}
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'profile' && (
-            <div className="space-y-6 animate-in fade-in duration-200 text-left">
+            <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200 text-left min-w-0">
               {/* Profile Header Card */}
-              <div className="relative rounded-3xl border border-gray-200/90 overflow-hidden bg-white shadow-2xs">
+              <div className="relative rounded-2xl sm:rounded-3xl border border-gray-200/90 overflow-hidden bg-white shadow-2xs">
                 {/* Cover Banner */}
                 <div className="h-32 sm:h-40 w-full overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-700 relative">
                   <img
@@ -799,12 +799,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                 </div>
 
                 {/* Profile Details Container */}
-                <div className="p-5 sm:p-6 sm:pt-0 relative">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14 mb-4">
+                <div className="px-3.5 pb-4 pt-0 sm:p-6 sm:pt-0 relative min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 -mt-12 sm:-mt-14 mb-3.5 sm:mb-4">
                     <button
                       type="button"
                       onClick={() => setModalType('change-avatar')}
-                      className="relative inline-block group cursor-pointer focus:outline-none rounded-full"
+                      className="relative inline-block self-start group cursor-pointer focus:outline-none rounded-full"
                       title="Click to change profile photo"
                       aria-label="Change profile photo"
                     >
@@ -846,20 +846,22 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                     </button>
                   </div>
 
-                  <div>
-                    <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900">
+                  <div className="min-w-0">
+                    <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 break-words">
                       {user.name}
                     </h2>
-                    <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-2">
-                      <span>@{user.username}</span>
-                      <span>·</span>
-                      <span className="flex items-center gap-1 text-emerald-700 font-medium">
-                        <MapPin className="w-3 h-3" />
-                        {[user.city, user.country].filter(Boolean).join(', ') || 'Location not set'}
+                    <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                      <span className="truncate max-w-full">@{user.username}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-medium min-w-0">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          {[user.city, user.country].filter(Boolean).join(', ') || 'Location not set'}
+                        </span>
                       </span>
-                    </p>
+                    </div>
 
-                    <p className="text-xs sm:text-sm text-gray-700 max-w-2xl mt-3 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-gray-700 max-w-2xl mt-3 leading-relaxed break-words">
                       {user.bio}
                     </p>
 
@@ -876,39 +878,39 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                     </div>
 
                     {/* Stats Strip */}
-                    <div className="grid grid-cols-4 gap-2 pt-4 mt-4 border-t border-gray-100 text-center">
+                    <div className="grid grid-cols-4 gap-1 sm:gap-2 pt-4 mt-4 border-t border-gray-100 text-center [&>div]:min-w-0">
                       <div>
                         <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
                           {user.stats.trips}
                         </span>
-                        <span className="text-[11px] text-gray-400 mt-1 block">Trips</span>
+                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Trips</span>
                       </div>
                       <div>
                         <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
                           {user.stats.stories}
                         </span>
-                        <span className="text-[11px] text-gray-400 mt-1 block">Stories</span>
+                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Stories</span>
                       </div>
                       <div>
                         <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
                           {user.stats.followers}
                         </span>
-                        <span className="text-[11px] text-gray-400 mt-1 block">Followers</span>
+                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Followers</span>
                       </div>
                       <div>
                         <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
                           {user.stats.following}
                         </span>
-                        <span className="text-[11px] text-gray-400 mt-1 block">Following</span>
+                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Following</span>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Sub-tabs: My Trips / My Stories / Saved */}
-              <div className="bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
-                <div className="flex items-center gap-3 border-b border-gray-200 pb-3">
+              {/* Sub-tabs: My Trips / My Stories / Saved / Traveller Reviews */}
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 p-3 sm:p-6 shadow-2xs space-y-4 min-w-0">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 sm:gap-3 border-b border-gray-200 pb-3 w-full">
                   {[
                     { id: 'trips', label: `My Trips (${myTrips.length})` },
                     { id: 'stories', label: `My Stories (${myStories.length})` },
@@ -919,10 +921,10 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setProfileSubTab(tab.id as any)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      className={`w-full sm:w-auto min-w-0 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold text-center leading-snug whitespace-normal break-words transition-all cursor-pointer ${
                         profileSubTab === tab.id
                           ? 'bg-primary text-white shadow-2xs'
-                          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-gray-100 sm:border-transparent'
                       }`}
                     >
                       {tab.label}

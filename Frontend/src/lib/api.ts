@@ -32,6 +32,26 @@ const BASE_URL = resolveApiBaseUrl();
 export const getBackendOrigin = (): string =>
   BASE_URL.replace(/\/api(\/v1)?\/?$/, '');
 
+let lastWarmupAt = 0;
+
+/**
+ * Trigger a silent, non-blocking background wake-up ping to Render so the
+ * backend warms up before user interactions without delaying or timing out clicks.
+ */
+export const warmBackend = (): void => {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastWarmupAt < 60_000) return;
+  lastWarmupAt = now;
+  const origin = getBackendOrigin();
+  void fetch(`${origin}/health`, {
+    method: 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+  }).catch(() => {});
+};
+
 export class ApiError extends Error {
   statusCode: number;
   errors?: Array<{ field?: string; message: string }>;
@@ -267,7 +287,12 @@ export const authApi = {
   getGoogleAuthUrl: (redirectPath?: string): string => {
     const origin = getBackendOrigin();
     const params = new URLSearchParams();
-    if (redirectPath && redirectPath.startsWith('/') && !redirectPath.startsWith('//')) {
+    if (
+      redirectPath &&
+      redirectPath !== '/app/dashboard' &&
+      redirectPath.startsWith('/') &&
+      !redirectPath.startsWith('//')
+    ) {
       params.set('redirect', redirectPath);
     }
     const qs = params.toString();

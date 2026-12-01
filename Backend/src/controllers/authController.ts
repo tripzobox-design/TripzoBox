@@ -19,7 +19,7 @@ import {
 import { AuthRequest } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail, latestEmailDispatches } from '../services/emailService.js';
 import { sendPhoneOtp } from '../services/smsService.js';
-import { getAuthSettings } from '../services/authSettingsService.js';
+import { getAuthSettings, isGoogleAuthEnabledOnInit } from '../services/authSettingsService.js';
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   GoogleOAuthError,
@@ -1253,8 +1253,8 @@ export const googleOAuthInit = async (req: Request, res: Response): Promise<void
   const mode = req.query.mode === 'reauth' ? 'reauth' : 'login';
 
   try {
-    const authSettings = await getAuthSettings();
-    if (!authSettings.googleAuth?.enabled) {
+    const googleEnabled = await isGoogleAuthEnabledOnInit();
+    if (!googleEnabled) {
       const message = 'Google Sign-In is currently disabled by administrator.';
       if (wantsHtmlResponse(req)) {
         res.redirect(

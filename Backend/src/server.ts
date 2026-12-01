@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { config, validateEnv } from './config/env.js';
 import { verifyEmailService } from './services/emailService.js';
+import { getAuthSettings } from './services/authSettingsService.js';
 
 const startServer = async (): Promise<void> => {
   try {
@@ -53,6 +54,8 @@ const startServer = async (): Promise<void> => {
     // Connect to MongoDB after HTTP listener starts
     try {
       await connectDB();
+      // Pre-warm auth settings cache so cold-start OAuth initiation is instant
+      getAuthSettings().catch(() => {});
       // Verify email service (Brevo HTTPS API or SMTP) asynchronously on startup
       verifyEmailService().catch((emailErr) => {
         console.warn('[Server] Email service verification note:', emailErr.message);

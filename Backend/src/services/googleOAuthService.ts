@@ -27,15 +27,22 @@ export class GoogleOAuthError extends Error {
 }
 
 export const getGoogleOAuthConfig = () => {
-  const clientId = (process.env.GOOGLE_CLIENT_ID ?? config.googleClientId).trim();
-  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET ?? config.googleClientSecret).trim();
-  const callbackUrl = (
-    process.env.GOOGLE_CALLBACK_URL ??
-    config.googleCallbackUrl ??
+  const clientId = (
+    process.env.GOOGLE_CLIENT_ID !== undefined ? process.env.GOOGLE_CLIENT_ID : config.googleClientId
+  ).trim();
+  const clientSecret = (
+    process.env.GOOGLE_CLIENT_SECRET !== undefined
+      ? process.env.GOOGLE_CLIENT_SECRET
+      : config.googleClientSecret
+  ).trim();
+  const rawCallbackUrl = (
+    process.env.GOOGLE_CALLBACK_URL?.trim() ||
+    config.googleCallbackUrl ||
     (config.nodeEnv === 'production'
       ? 'https://tripzobox-api.onrender.com/api/auth/google/callback'
       : 'http://localhost:5000/api/auth/google/callback')
   ).trim();
+  const callbackUrl = rawCallbackUrl.replace(/\/+$/, '');
   const frontendUrl = (
     process.env.FRONTEND_ORIGIN ||
     process.env.FRONTEND_URL ||

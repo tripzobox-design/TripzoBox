@@ -22,6 +22,7 @@ import { MobileNavigation } from '../components/common/MobileNavigation';
 import { NotificationBell } from '../components/common/NotificationBell';
 import { useNotifications } from '../context/NotificationsContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { warmBackend } from '../lib/api';
 
 // Mobile bottom navigation items for authenticated users
 const MOBILE_NAV_ITEMS = [
@@ -70,6 +71,12 @@ export const PublicShell: React.FC = () => {
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      warmBackend();
+    }
+  }, [isLoggedIn]);
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)');

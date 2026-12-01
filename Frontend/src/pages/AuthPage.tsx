@@ -44,7 +44,7 @@ import { OtpInputGroup } from '../components/auth/OtpInputGroup';
 import { RecoveryCodesGrid } from '../components/auth/RecoveryCodesGrid';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { authApi, configApi, getBackendOrigin } from '../lib/api';
+import { authApi, configApi, getBackendOrigin, warmBackend } from '../lib/api';
 import { SEO } from '../components/common/SEO';
 
 export interface AuthPageProps {
@@ -120,6 +120,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   useEffect(() => {
     let isMounted = true;
+    warmBackend();
     configApi
       .getAuthConfig()
       .then((cfg) => {
@@ -130,8 +131,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       .catch((err) => {
         console.warn('[AuthPage] Could not load dynamic auth config:', err.message);
       });
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setIsLoading(false);
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
     return () => {
       isMounted = false;
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, []);
 

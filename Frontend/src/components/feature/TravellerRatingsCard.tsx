@@ -143,13 +143,13 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
   return (
     <div className="w-full bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
       {/* Header */}
-      <div className="p-6 sm:p-8 border-b border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+      <div className="p-4 sm:p-8 border-b border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 tracking-wider uppercase">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>Verified Post-Trip Reviews</span>
           </div>
-          <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 mt-1">
+          <h3 className="font-heading font-extrabold text-lg sm:text-2xl text-gray-900 mt-1 break-words">
             Traveller Reputation & Feedback
           </h3>
           <p className="text-xs text-gray-500 mt-0.5">
@@ -160,7 +160,7 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
         {canReview && onOpenReviewModal && (
           <button
             onClick={onOpenReviewModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             Write a Review
@@ -169,7 +169,7 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
       </div>
 
       {!hasReviews ? (
-        <div className="py-16 px-6 text-center">
+        <div className="py-12 sm:py-16 px-4 sm:px-6 text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
             <Award className="w-7 h-7" />
           </div>
@@ -179,16 +179,16 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
           </p>
         </div>
       ) : (
-        <div className="p-6 sm:p-8 space-y-8">
+        <div className="p-3.5 sm:p-8 space-y-6 sm:space-y-8 min-w-0">
           {/* Top Score & Distribution Overview */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-gray-50/70 p-6 rounded-2xl border border-gray-100">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center bg-gray-50/70 p-3.5 sm:p-6 rounded-2xl border border-gray-100">
             {/* Big Rating Summary */}
             <div className="lg:col-span-4 text-center lg:text-left flex flex-col items-center lg:items-start">
               <div className="flex items-baseline gap-2">
-                <span className="font-heading font-extrabold text-5xl text-gray-900">
+                <span className="font-heading font-extrabold text-4xl sm:text-5xl text-gray-900">
                   {stats.averageRating.toFixed(1)}
                 </span>
-                <span className="text-gray-400 font-bold text-lg">/ 5.0</span>
+                <span className="text-gray-400 font-bold text-base sm:text-lg">/ 5.0</span>
               </div>
 
               <div className="flex items-center gap-1 mt-2 text-amber-400">
@@ -210,7 +210,7 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
             </div>
 
             {/* Star Distribution Bars */}
-            <div className="lg:col-span-8 space-y-2">
+            <div className="lg:col-span-8 space-y-2 min-w-0">
               {[5, 4, 3, 2, 1].map((star) => {
                 const item = stats.distribution[star] || { count: 0, percent: 0 };
                 const isSelected = filterStar === star;
@@ -219,20 +219,20 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
                     key={star}
                     type="button"
                     onClick={() => setFilterStar(isSelected ? null : star)}
-                    className={`w-full flex items-center gap-3 text-xs group transition cursor-pointer p-1 rounded-lg ${
+                    className={`w-full flex items-center gap-2 sm:gap-3 text-xs group transition cursor-pointer p-1 rounded-lg min-w-0 ${
                       isSelected ? 'bg-emerald-100/50' : 'hover:bg-white'
                     }`}
                   >
-                    <span className="w-10 font-bold text-gray-700 flex items-center gap-1 shrink-0">
-                      {star} <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span className="w-8 sm:w-10 font-bold text-gray-700 flex items-center gap-1 shrink-0">
+                      {star} <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400" />
                     </span>
-                    <div className="flex-1 h-2.5 bg-gray-200/80 rounded-full overflow-hidden">
+                    <div className="flex-1 min-w-0 h-2.5 bg-gray-200/80 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-emerald-500 rounded-full transition-all duration-500"
                         style={{ width: `${item.percent}%` }}
                       />
                     </div>
-                    <span className="w-14 text-right text-gray-500 font-medium shrink-0">
+                    <span className="w-12 sm:w-14 text-right text-[11px] sm:text-xs text-gray-500 font-medium shrink-0 whitespace-nowrap">
                       {item.count} ({item.percent}%)
                     </span>
                   </button>
@@ -323,28 +323,28 @@ export const TravellerRatingsCard: React.FC<TravellerRatingsCardProps> = ({
             {filteredReviews.map((rev) => (
               <div
                 key={rev.id || rev._id}
-                className="p-5 rounded-2xl border border-gray-100 bg-white hover:border-gray-200 transition space-y-3"
+                className="p-3.5 sm:p-5 rounded-2xl border border-gray-100 bg-white hover:border-gray-200 transition space-y-3 min-w-0"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3 min-w-0">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-[160px] flex-1">
                     <Avatar src={rev.reviewerAvatar} name={rev.reviewerName} size="md" />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h5 className="font-bold text-sm text-gray-900 leading-tight">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                        <h5 className="font-bold text-sm text-gray-900 leading-tight break-words">
                           {rev.reviewerName}
                         </h5>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                          <ShieldCheck className="w-3 h-3 text-emerald-700" />
-                          <span>Verified Trip Review</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 max-w-full">
+                          <ShieldCheck className="w-3 h-3 text-emerald-700 shrink-0" />
+                          <span className="truncate">Verified Trip Review</span>
                         </span>
                       </div>
-                      <p className="text-[11px] text-gray-500 mt-0.5">
+                      <p className="text-[11px] text-gray-500 mt-0.5 break-words">
                         Travelled together on <span className="font-semibold text-emerald-700">{rev.tripName}</span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="flex items-center gap-1 bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-lg text-xs font-bold text-amber-800">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                       <span>{rev.ratings.overall.toFixed(1)}</span>

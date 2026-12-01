@@ -24,7 +24,6 @@ import { useToast } from '../context/ToastContext';
 import { useVault } from '../context/VaultContext';
 import { VaultFileViewer } from '../components/feature/VaultFileViewer';
 import { Button } from '../components/ui/Button';
-import { Tabs } from '../components/ui/Tabs';
 import { TripCard } from '../components/feature/TripCard';
 import { StoryCard } from '../components/feature/StoryCard';
 import { Modal } from '../components/ui/Modal';
@@ -337,14 +336,38 @@ export const ProfilePage: React.FC<{ settingsOnly?: boolean }> = ({ settingsOnly
         <p className="text-sm text-text-muted mt-1">Manage offline access and your preferences.</p>
       </div>}
 
-      {/* 2. PROFILE TABS (My Trips, My Stories, Saved, Settings) */}
-      <div className="bg-white rounded-2xl border border-border p-3 sm:p-4 lg:p-6 shadow-subtle">
-        {!settingsOnly && <Tabs
-          tabs={tabs}
-          activeTab={activeTab}
-          onChange={(tabId) => setActiveTab(tabId as any)}
-          variant="underline"
-        />}
+      {/* 2. PROFILE TABS (My Trips, My Stories, Saved, Reviews) */}
+      <div className="bg-white rounded-2xl border border-border p-3 sm:p-4 lg:p-6 shadow-subtle min-w-0">
+        {!settingsOnly && (
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 sm:gap-3 border-b border-border pb-3 w-full">
+            {tabs.map((tab) => {
+              const isActive = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`w-full sm:w-auto min-w-0 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold text-center leading-snug whitespace-normal break-words transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    isActive
+                      ? 'bg-primary text-white shadow-2xs'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-gray-100 sm:border-transparent'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.badge !== undefined && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-text-muted'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* TAB 1: MY TRIPS (Matching Screen 12) */}
         {!settingsOnly && activeTab === 'trips' && (
