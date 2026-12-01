@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Camera,
 } from 'lucide-react';
 import { useDiary } from '../context/DiaryContext';
 import { useToast } from '../context/ToastContext';
@@ -27,7 +28,7 @@ export const StoryDetailPage: React.FC = () => {
   const story = getStoryBySlug(storySlug || '');
 
   const [isFollowing, setIsFollowing] = useState(false);
-  const [likesCount, setLikesCount] = useState(story?.likes || 482);
+  const [likesCount, setLikesCount] = useState(story?.likes ?? 0);
   const [hasLiked, setHasLiked] = useState(false);
   const [isFullStoryExpanded, setIsFullStoryExpanded] = useState(false);
 
@@ -63,12 +64,19 @@ export const StoryDetailPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 text-left w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
       {/* 1. TOP COVER BANNER (Matching Reference Screen 11) */}
-      <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[200px] max-h-[340px] w-full bg-text shadow-float">
-        <img
-          src={story.coverImageUrl}
-          alt={story.title}
-          className="w-full h-full object-cover"
-        />
+      <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[200px] max-h-[340px] w-full bg-gradient-to-br from-emerald-900 to-teal-800 shadow-float">
+        {story.coverImageUrl ? (
+          <img
+            src={story.coverImageUrl}
+            alt={story.title}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center text-white/75 gap-2">
+            <Camera className="w-9 h-9" />
+            <span className="text-xs font-medium">{story.destination}</span>
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />
         
         {/* Back link floating on banner */}
@@ -145,25 +153,32 @@ export const StoryDetailPage: React.FC = () => {
             {story.summary}
           </p>
 
-          {/* 3-Photo Gallery Grid (Matching Reference Screen 11) */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-4">
-            {(story.galleryImages || [
-              story.coverImageUrl,
-              'https://images.unsplash.com/photo-1590050752117-238cb0fb12b1?auto=format&fit=crop&w=600&q=80',
-              'https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=600&q=80',
-            ]).map((imgUrl, i) => (
-              <div
-                key={i}
-                className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 border border-border group shadow-xs"
-              >
-                <img
-                  src={imgUrl}
-                  alt={`Gallery view ${i + 1}`}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+          {/* Photo Gallery Grid (Real Story Photos Only) */}
+          {(() => {
+            const displayPhotos = Array.from(
+              new Set([
+                ...(Array.isArray(story.galleryImages) ? story.galleryImages : []),
+                ...(story.coverImageUrl ? [story.coverImageUrl] : []),
+              ].filter(Boolean))
+            );
+            if (displayPhotos.length === 0) return null;
+            return (
+              <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                {displayPhotos.map((imgUrl, i) => (
+                  <div
+                    key={i}
+                    className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 border border-border group shadow-xs"
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Gallery view ${i + 1}`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            );
+          })()}
 
           {/* Inline Expanded Full Story */}
           {isFullStoryExpanded && story.fullContent && (

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -7,12 +7,8 @@ import {
   MapPin,
   Check,
   Plus,
-  MoreVertical,
   ChevronRight,
   ChevronDown,
-  Edit3,
-  Globe,
-  Lock,
   FileText,
   CalendarDays,
   Wallet,
@@ -28,13 +24,15 @@ import {
   Table,
   Upload,
   Info,
-  CheckCircle2,
+  BookOpen,
   X,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { Avatar } from '../components/ui/Avatar';
+import { api } from '../lib/api';
 
 type StoryStep = 1 | 2 | 3 | 4;
 
@@ -42,108 +40,107 @@ interface ExperienceItem {
   id: string;
   title: string;
   subtitle: string;
+  place: string;
+  date: string;
+  dateGroup: string;
   imageUrl: string;
+  photos: string[];
   category: string;
-  tripType: string;
 }
 
-const DEFAULT_EXPERIENCES: ExperienceItem[] = [
-  {
-    id: 'exp_varkala_beach',
-    title: 'Varkala Beach',
-    subtitle: '12 May 2025 · Varkala, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
-    category: 'Beach',
-    tripType: 'Solo',
-  },
-  {
-    id: 'exp_cliff_cafe',
-    title: 'Cliff Cafe',
-    subtitle: '13 May 2025 · Varkala, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80',
-    category: 'Food',
-    tripType: 'Solo',
-  },
-  {
-    id: 'exp_sunset_varkala',
-    title: 'Sunset at Varkala',
-    subtitle: '13 May 2025 · Varkala, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=600&q=80',
-    category: 'Nature',
-    tripType: 'Solo',
-  },
-  {
-    id: 'exp_janardhana_temple',
-    title: 'Janardhana Swamy Temple',
-    subtitle: '14 May 2025 · Varkala, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=600&q=80',
-    category: 'Culture',
-    tripType: 'Solo',
-  },
-  {
-    id: 'exp_kochi_fort',
-    title: 'Kochi Fort',
-    subtitle: '20 May 2025 · Kochi, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1558025638-565ae7710b3f?auto=format&fit=crop&w=600&q=80',
-    category: 'City',
-    tripType: 'Group',
-  },
-  {
-    id: 'exp_chinese_nets',
-    title: 'Chinese Fishing Nets',
-    subtitle: '20 May 2025 · Kochi, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=600&q=80',
-    category: 'Culture',
-    tripType: 'Group',
-  },
-  {
-    id: 'exp_munroe_island',
-    title: 'Munroe Island',
-    subtitle: '22 May 2025 · Kollam, Kerala',
-    imageUrl:
-      'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=600&q=80',
-    category: 'Adventure',
-    tripType: 'Group',
-  },
-];
+const extractMonthYear = (rawDate: string): string => {
+  const trimmed = (rawDate || '').trim();
+  if (!trimmed) return '';
+  const mainPart = trimmed.split('·')[0].trim();
+  const parsed = Date.parse(mainPart);
+  if (!Number.isNaN(parsed)) {
+    return new Date(parsed).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+  const monthMatch = mainPart.match(/([A-Za-z]{3,9}\s+\d{4})/);
+  return monthMatch ? monthMatch[1] : mainPart;
+};
+
+const readFileAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
 
 export const CreateStoryPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { publishStory } = useDiary();
-  const { success, info } = useToast();
+  const { user, isLoggedIn } = useAuth();
+  const { entries, publishStory } = useDiary();
+  const { success, info, error: showError } = useToast();
+
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<StoryStep>(1);
 
   // =========================================================================
-  // STEP 1 STATE: SELECT EXPERIENCES
+  // STEP 1 STATE: SELECT REAL EXPERIENCES FROM USER DIARY
   // =========================================================================
   const [selectedExpIds, setSelectedExpIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [tripTypeFilter, setTripTypeFilter] = useState<'All' | 'Solo' | 'Group' | 'Family'>('All');
   const [dateRangeFilter, setDateRangeFilter] = useState('All Dates');
   const [locationFilter, setLocationFilter] = useState('All Places');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [failedExpImages, setFailedExpImages] = useState<Record<string, boolean>>({});
 
-  // Filter experiences
+  const experiences = useMemo<ExperienceItem[]>(
+    () =>
+      entries.map((entry) => ({
+        id: entry.id,
+        title: entry.place || 'Untitled Experience',
+        subtitle: [entry.date, entry.category].filter(Boolean).join(' · '),
+        place: entry.place || '',
+        date: entry.date || '',
+        dateGroup: extractMonthYear(entry.date || ''),
+        imageUrl: entry.photos?.[0] || '',
+        photos: Array.isArray(entry.photos) ? entry.photos.filter(Boolean) : [],
+        category: entry.category || 'Other',
+      })),
+    [entries]
+  );
+
+  const dateRangeOptions = useMemo(
+    () => Array.from(new Set(experiences.map((item) => item.dateGroup).filter(Boolean))),
+    [experiences]
+  );
+
+  const locationOptions = useMemo(
+    () => Array.from(new Set(experiences.map((item) => item.place).filter(Boolean))),
+    [experiences]
+  );
+
   const filteredExperiences = useMemo(() => {
-    return DEFAULT_EXPERIENCES.filter((item) => {
+    return experiences.filter((item) => {
       const matchSearch =
         !searchQuery.trim() ||
-        `${item.title} ${item.subtitle} ${item.category}`
+        `${item.title} ${item.subtitle} ${item.category} ${item.place}`
           .toLowerCase()
           .includes(searchQuery.toLowerCase());
-      const matchTripType = tripTypeFilter === 'All' || item.tripType === tripTypeFilter;
+      const matchDate = dateRangeFilter === 'All Dates' || item.dateGroup === dateRangeFilter;
+      const matchLocation = locationFilter === 'All Places' || item.place === locationFilter;
       const matchTag = !selectedTag || item.category === selectedTag;
-      return matchSearch && matchTripType && matchTag;
+      return matchSearch && matchDate && matchLocation && matchTag;
     });
-  }, [searchQuery, tripTypeFilter, selectedTag]);
+  }, [experiences, searchQuery, dateRangeFilter, locationFilter, selectedTag]);
+
+  const selectedEntries = useMemo(
+    () => entries.filter((entry) => selectedExpIds.includes(entry.id)),
+    [entries, selectedExpIds]
+  );
+
+  const selectedExperiencePhotos = useMemo(
+    () =>
+      Array.from(
+        new Set(selectedEntries.flatMap((entry) => entry.photos || []).filter(Boolean))
+      ),
+    [selectedEntries]
+  );
 
   const toggleExperience = (id: string) => {
     setSelectedExpIds((prev) =>
@@ -212,6 +209,12 @@ export const CreateStoryPage: React.FC = () => {
   const [coverPhoto, setCoverPhoto] = useState('');
   const [storySummary, setStorySummary] = useState('');
 
+  useEffect(() => {
+    if (!coverPhoto && selectedExperiencePhotos.length > 0) {
+      setCoverPhoto(selectedExperiencePhotos[0]);
+    }
+  }, [coverPhoto, selectedExperiencePhotos]);
+
   // =========================================================================
   // STEP 3 STATE: YOUR TRAVEL GUIDE (MODULES & EDITOR)
   // =========================================================================
@@ -234,6 +237,7 @@ export const CreateStoryPage: React.FC = () => {
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [categories, setCategories] = useState<string[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   const toggleCategory = (cat: string) => {
     setCategories((prev) =>
@@ -241,20 +245,98 @@ export const CreateStoryPage: React.FC = () => {
     );
   };
 
+  const uploadOrReadPhoto = async (file: File): Promise<string> => {
+    if (isLoggedIn) {
+      try {
+        const res = await api.upload<{ url?: string }>(file);
+        const uploadedUrl = res?.data?.url;
+        if (uploadedUrl) return uploadedUrl;
+      } catch {
+        // Fall back to local data URL when offline or upload endpoint unavailable
+      }
+    }
+    return readFileAsDataUrl(file);
+  };
+
+  const handleCoverFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploadingPhoto(true);
+    try {
+      const url = await uploadOrReadPhoto(file);
+      if (url) {
+        setCoverPhoto(url);
+        info('Cover photo updated.');
+      }
+    } catch {
+      showError('Could not load selected cover image.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleGalleryFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setIsUploadingPhoto(true);
+    try {
+      const uploaded = await Promise.all(files.map((f) => uploadOrReadPhoto(f)));
+      const valid = uploaded.filter(Boolean);
+      if (valid.length > 0) {
+        setStoryPhotos((prev) => Array.from(new Set([...prev, ...valid])));
+        success(`${valid.length} ${valid.length === 1 ? 'photo' : 'photos'} added to story gallery!`);
+      }
+    } catch {
+      showError('Could not add selected photos.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const computedTripDays = useMemo(() => {
+    if (startDate && endDate) {
+      const d1 = new Date(startDate + 'T00:00:00').getTime();
+      const d2 = new Date(endDate + 'T00:00:00').getTime();
+      if (!Number.isNaN(d1) && !Number.isNaN(d2) && d2 >= d1) {
+        return Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
+      }
+    }
+    return Math.max(1, selectedEntries.length || 1);
+  }, [startDate, endDate, selectedEntries.length]);
+
   const handlePublishStory = () => {
+    if (!storyTitle.trim() || !destination.trim()) {
+      showError('Please enter a story title and destination before publishing.');
+      setStep(2);
+      return;
+    }
+
     setIsPublishing(true);
+    const contentParagraphs = fullStoryNarrative.trim()
+      ? fullStoryNarrative.trim().split(/\n\n+/).filter(Boolean)
+      : storySummary.trim()
+      ? [storySummary.trim()]
+      : [];
+
     setTimeout(() => {
       const created = publishStory({
-        title: storyTitle,
-        destination,
-        dates: travelDates,
-        summary: storySummary,
+        title: storyTitle.trim(),
+        destination: destination.trim(),
+        dates: travelDates === 'Select dates' ? new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : travelDates,
+        summary: storySummary.trim(),
         coverImageUrl: coverPhoto,
         galleryImages: storyPhotos,
-        fullContent: [fullStoryNarrative],
-        readTimeMins: 4,
+        fullContent: contentParagraphs,
+        readTimeMins: Math.max(1, Math.ceil((fullStoryNarrative.trim().split(/\s+/).filter(Boolean).length || 80) / 180)),
         visibility,
-        entries: [],
+        entries: selectedEntries,
+        days: computedTripDays,
+        placesCount: selectedEntries.length,
+        photosCount: storyPhotos.length,
+        tags: categories,
+        category: categories[0],
       });
 
       confetti({
@@ -266,31 +348,11 @@ export const CreateStoryPage: React.FC = () => {
       success('Your travel story has been published to the community!', 'Story Published 🎉');
       setIsPublishing(false);
       navigate(`/stories/${created.slug}`);
-    }, 450);
+    }, 350);
   };
 
   const handleSaveDraft = () => {
     success('Story draft saved in your private diary.', 'Draft Saved');
-  };
-
-  const handleCoverPhotoChange = () => {
-    const alternates = [
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=1200&q=80',
-      'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=1200&q=80',
-    ];
-    const pick = alternates[(alternates.indexOf(coverPhoto) + 1) % alternates.length];
-    setCoverPhoto(pick);
-    info('Cover photo updated.');
-  };
-
-  const handleAddPhotoToStory = () => {
-    const newPics = [
-      'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=600&q=80',
-      'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=600&q=80',
-    ];
-    setStoryPhotos([...storyPhotos, newPics[storyPhotos.length % newPics.length]]);
-    success('Photo added to story gallery!');
   };
 
   return (
@@ -427,27 +489,6 @@ export const CreateStoryPage: React.FC = () => {
               />
             </div>
 
-            {/* Trip Type */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-2">Trip Type</label>
-              <div className="flex flex-wrap gap-1.5">
-                {(['All', 'Solo', 'Group', 'Family'] as const).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setTripTypeFilter(type)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                      tripTypeFilter === type
-                        ? 'bg-primary text-white shadow-2xs'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Date Range */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">Date Range</label>
@@ -458,9 +499,11 @@ export const CreateStoryPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs text-gray-700 outline-none focus:border-primary appearance-none cursor-pointer"
                 >
                   <option value="All Dates">All Dates</option>
-                  <option value="May 2025">May 2025</option>
-                  <option value="June 2025">June 2025</option>
-                  <option value="July 2025">July 2025</option>
+                  {dateRangeOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
                 <Calendar className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -476,10 +519,11 @@ export const CreateStoryPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs text-gray-700 outline-none focus:border-primary appearance-none cursor-pointer"
                 >
                   <option value="All Places">All Places</option>
-                  <option value="Kerala">Kerala</option>
-                  <option value="Varkala">Varkala</option>
-                  <option value="Kochi">Kochi</option>
-                  <option value="Munnar">Munnar</option>
+                  {locationOptions.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -489,7 +533,7 @@ export const CreateStoryPage: React.FC = () => {
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-2">Tags</label>
               <div className="flex flex-wrap gap-1.5">
-                {['Nature', 'Adventure', 'Culture', 'Food', 'City', 'Beach', 'Wildlife'].map(
+                {['Nature', 'Adventure', 'Culture', 'Food', 'City', 'Beach', 'Wildlife', 'Other'].map(
                   (tag) => {
                     const isSelected = selectedTag === tag;
                     return (
@@ -517,7 +561,6 @@ export const CreateStoryPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
-                  setTripTypeFilter('All');
                   setDateRangeFilter('All Dates');
                   setLocationFilter('All Places');
                   setSelectedTag(null);
@@ -538,8 +581,7 @@ export const CreateStoryPage: React.FC = () => {
                   Your Travel Diary Experiences
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Select the experiences you want to include in your story. You can reorder them
-                  later.
+                  Select experiences from your personal diary to include in your story, or continue to write directly.
                 </p>
               </div>
 
@@ -558,76 +600,123 @@ export const CreateStoryPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 4-Column Experience Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-              {filteredExperiences.map((item) => {
-                const isSelected = selectedExpIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => toggleExperience(item.id)}
-                    className={`relative rounded-2xl border overflow-hidden bg-white shadow-2xs hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between ${
-                      isSelected
-                        ? 'border-primary ring-2 ring-primary/30'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
+            {experiences.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 p-8 sm:p-10 text-center space-y-3">
+                <div className="w-11 h-11 rounded-full bg-emerald-50 text-primary flex items-center justify-center mx-auto border border-emerald-100">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <h3 className="font-heading font-bold text-sm sm:text-base text-gray-900">
+                    No diary experiences added yet
+                  </h3>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    Add real memories to your Travel Diary to attach them here, or click Next to compose a new travel story from scratch.
+                  </p>
+                </div>
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5">
+                  <Link
+                    to="/app/diary/add"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs transition-colors"
                   >
-                    {/* Image */}
-                    <div className="relative h-24 sm:h-28 w-full overflow-hidden bg-gray-100">
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      {/* Check badge top-left */}
-                      {isSelected && (
-                        <div className="absolute top-2 left-2 w-5 h-5 rounded-md bg-primary text-white flex items-center justify-center shadow-xs">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </div>
+                    <Plus className="w-4 h-4" />
+                    <span>Add Experience</span>
+                  </Link>
+                </div>
+              </div>
+            ) : filteredExperiences.length === 0 ? (
+              <div className="rounded-2xl border border-gray-200 bg-gray-50/60 p-8 text-center space-y-2.5">
+                <p className="font-heading font-semibold text-sm text-gray-900">
+                  No experiences match your current filters
+                </p>
+                <p className="text-xs text-gray-500">
+                  Try clearing your search or filter selections to see all your diary entries.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setDateRangeFilter('All Dates');
+                    setLocationFilter('All Places');
+                    setSelectedTag(null);
+                  }}
+                  className="inline-flex items-center px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            ) : (
+              /* 4-Column Experience Cards Grid */
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
+                {filteredExperiences.map((item) => {
+                  const isSelected = selectedExpIds.includes(item.id);
+                  const showPhoto = Boolean(item.imageUrl) && !failedExpImages[item.id];
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => toggleExperience(item.id)}
+                      className={`relative rounded-2xl border overflow-hidden bg-white shadow-2xs hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between ${
+                        isSelected
+                          ? 'border-primary ring-2 ring-primary/30'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      {/* Image or clean fallback */}
+                      <div className="relative h-24 sm:h-28 w-full overflow-hidden bg-emerald-50/60">
+                        {showPhoto ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            onError={() =>
+                              setFailedExpImages((prev) => ({ ...prev, [item.id]: true }))
+                            }
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-emerald-700/70 bg-gradient-to-br from-emerald-50 to-teal-50/80">
+                            <MapPin className="w-5 h-5" />
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-2 truncate max-w-full">
+                              {item.category}
+                            </span>
+                          </div>
+                        )}
+                        {/* Check badge top-left */}
+                        {isSelected && (
+                          <div className="absolute top-2 left-2 w-5 h-5 rounded-md bg-primary text-white flex items-center justify-center shadow-xs">
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </div>
+                        )}
+                      </div>
 
-                    {/* Text Details */}
-                    <div className="p-2.5 sm:p-3 text-left">
-                      <div className="flex items-center justify-between">
+                      {/* Text Details */}
+                      <div className="p-2.5 sm:p-3 text-left">
                         <h4 className="font-heading font-bold text-xs sm:text-sm text-gray-900 truncate">
                           {item.title}
                         </h4>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            info(`Experience: ${item.title}`);
-                          }}
-                          className="text-gray-400 hover:text-gray-700 p-0.5"
-                        >
-                          <MoreVertical className="w-3.5 h-3.5" />
-                        </button>
+                        <p className="text-[10px] sm:text-[11px] text-gray-500 truncate mt-0.5">
+                          {item.subtitle || 'Travel Diary Entry'}
+                        </p>
                       </div>
-                      <p className="text-[10px] sm:text-[11px] text-gray-500 truncate mt-0.5">
-                        {item.subtitle}
-                      </p>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
 
-              {/* 8th Card: Add more experiences */}
-              <Link
-                to="/app/diary/add"
-                className="rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50/80 p-4 flex flex-col items-center justify-center text-center transition-colors group cursor-pointer min-h-[140px]"
-              >
-                <div className="w-9 h-9 rounded-full bg-emerald-100 text-primary flex items-center justify-center mb-2 group-hover:scale-110 transition-transform shadow-2xs">
-                  <Plus className="w-5 h-5 stroke-[2.5]" />
-                </div>
-                <h4 className="font-heading font-bold text-xs text-gray-900 group-hover:text-primary transition-colors">
-                  Add more experiences
-                </h4>
-                <p className="text-[10px] text-gray-500 mt-1 leading-snug">
-                  You can select more from your diary into our draft
-                </p>
-              </Link>
-            </div>
+                {/* Add more experiences card */}
+                <Link
+                  to="/app/diary/add"
+                  className="rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50/80 p-4 flex flex-col items-center justify-center text-center transition-colors group cursor-pointer min-h-[140px]"
+                >
+                  <div className="w-9 h-9 rounded-full bg-emerald-100 text-primary flex items-center justify-center mb-2 group-hover:scale-110 transition-transform shadow-2xs">
+                    <Plus className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                  <h4 className="font-heading font-bold text-xs text-gray-900 group-hover:text-primary transition-colors">
+                    Add more experiences
+                  </h4>
+                  <p className="text-[10px] text-gray-500 mt-1 leading-snug">
+                    Save a new memory to your diary
+                  </p>
+                </Link>
+              </div>
+            )}
           </main>
         </div>
       )}
@@ -724,25 +813,48 @@ export const CreateStoryPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Cover Photo <span className="text-emerald-600">*</span>
+                  Cover Photo
                 </label>
                 <span className="hidden sm:block text-[11px] text-transparent font-medium mb-1 select-none">
                   Align
                 </span>
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCoverFileSelected}
+                  className="hidden"
+                />
                 <div className="flex items-center gap-3">
-                  <img
-                    src={coverPhoto}
-                    alt="Cover preview"
-                    className="w-20 h-11 rounded-xl object-cover border border-gray-200 shadow-2xs"
-                  />
+                  {coverPhoto ? (
+                    <img
+                      src={coverPhoto}
+                      alt="Cover preview"
+                      className="w-20 h-11 rounded-xl object-cover border border-gray-200 shadow-2xs"
+                    />
+                  ) : (
+                    <div className="w-20 h-11 rounded-xl border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center text-gray-400">
+                      <ImageIcon className="w-4 h-4" />
+                    </div>
+                  )}
                   <button
                     type="button"
-                    onClick={handleCoverPhotoChange}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer"
+                    disabled={isUploadingPhoto}
+                    onClick={() => coverInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Change</span>
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{coverPhoto ? 'Change' : 'Upload Photo'}</span>
                   </button>
+                  {coverPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => setCoverPhoto('')}
+                      className="text-xs font-medium text-gray-500 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -798,35 +910,40 @@ export const CreateStoryPage: React.FC = () => {
             <h3 className="font-heading font-bold text-sm text-gray-900">Preview</h3>
 
             <div className="rounded-2xl border border-gray-200/90 overflow-hidden shadow-2xs bg-white">
-              <img
-                src={coverPhoto}
-                alt="Story preview"
-                className="w-full h-36 object-cover"
-              />
+              {coverPhoto ? (
+                <img
+                  src={coverPhoto}
+                  alt="Story preview"
+                  className="w-full h-36 object-cover"
+                />
+              ) : (
+                <div className="w-full h-36 bg-gradient-to-br from-emerald-50 to-teal-100/70 flex flex-col items-center justify-center text-emerald-700/70 gap-1">
+                  <Camera className="w-6 h-6" />
+                  <span className="text-[11px] font-medium">No cover photo selected</span>
+                </div>
+              )}
               <div className="p-4 space-y-2">
                 <h4 className="font-heading font-bold text-sm text-gray-900 leading-snug">
-                  {storyTitle}
+                  {storyTitle || 'Untitled Story'}
                 </h4>
-                <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3 h-3 text-emerald-600" />
-                    {destination}
+                    {destination || 'Destination'}
                   </span>
                   <span>·</span>
                   <span>{travelDates}</span>
                   <span>·</span>
-                  <span>{selectedExpIds.length} experiences</span>
+                  <span>
+                    {selectedExpIds.length} {selectedExpIds.length === 1 ? 'experience' : 'experiences'}
+                  </span>
                 </div>
 
                 {/* Author row */}
                 <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="w-6 h-6 rounded-full object-cover"
-                  />
+                  <Avatar src={user?.avatarUrl} name={user?.name || 'Traveller'} size="xs" />
                   <div className="text-[11px]">
-                    <span className="font-semibold text-gray-800">{user.name}</span>
+                    <span className="font-semibold text-gray-800">{user?.name || 'Traveller'}</span>
                     <span className="text-gray-400 ml-1">· Traveller</span>
                   </div>
                 </div>
@@ -1013,6 +1130,14 @@ export const CreateStoryPage: React.FC = () => {
               />
 
               {/* Photos Gallery Row */}
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleGalleryFilesSelected}
+                className="hidden"
+              />
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {storyPhotos.map((photo, idx) => (
                   <div
@@ -1021,13 +1146,14 @@ export const CreateStoryPage: React.FC = () => {
                   >
                     <img
                       src={photo}
-                      alt="Story photo"
+                      alt={`Story photo ${idx + 1}`}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
                     <button
                       type="button"
                       onClick={() => setStoryPhotos(storyPhotos.filter((_, i) => i !== idx))}
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center"
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                      aria-label="Remove photo"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1035,12 +1161,28 @@ export const CreateStoryPage: React.FC = () => {
                 ))}
                 <button
                   type="button"
-                  onClick={handleAddPhotoToStory}
-                  className="h-20 px-4 rounded-xl border border-gray-300 hover:border-primary text-gray-600 hover:text-primary text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  disabled={isUploadingPhoto}
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="h-20 px-4 rounded-xl border border-gray-300 hover:border-primary text-gray-600 hover:text-primary text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Add Photos</span>
+                  <span>{isUploadingPhoto ? 'Adding...' : 'Add Photos'}</span>
                 </button>
+                {selectedExperiencePhotos.some((p) => !storyPhotos.includes(p)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoryPhotos((prev) =>
+                        Array.from(new Set([...prev, ...selectedExperiencePhotos]))
+                      );
+                      success('Imported photos from your selected experiences.');
+                    }}
+                    className="h-20 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 text-primary" />
+                    <span>Import from Experiences</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1083,85 +1225,97 @@ export const CreateStoryPage: React.FC = () => {
           {/* Left Column: Full Story Preview Card (2 cols) */}
           <div className="lg:col-span-2 bg-white rounded-3xl border border-gray-200/90 overflow-hidden shadow-xs space-y-4 text-left">
             {/* Large Cover Photo */}
-            <div className="h-48 sm:h-64 w-full overflow-hidden bg-gray-100">
-              <img
-                src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80"
-                alt="Story banner"
-                className="w-full h-full object-cover"
-              />
+            <div className="h-48 sm:h-64 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-teal-100/70">
+              {coverPhoto ? (
+                <img
+                  src={coverPhoto}
+                  alt="Story banner"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-emerald-700/70">
+                  <Camera className="w-8 h-8" />
+                  <span className="text-xs font-medium">No cover photo selected</span>
+                </div>
+              )}
             </div>
 
             <div className="p-5 sm:p-7 space-y-4">
               <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 leading-tight">
-                {storyTitle}
+                {storyTitle || 'Untitled Story'}
               </h2>
 
-              <div className="flex items-center gap-3 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                  {destination}
+                  {destination || 'Destination'}
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                  {travelDates} · {selectedExpIds.length} experiences
+                  {travelDates} · {selectedExpIds.length} {selectedExpIds.length === 1 ? 'experience' : 'experiences'}
                 </span>
               </div>
 
               {/* Author */}
               <div className="flex items-center gap-2.5 pt-2 border-t border-gray-100">
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-                <span className="text-xs font-semibold text-gray-800">{user.name}</span>
+                <Avatar src={user?.avatarUrl} name={user?.name || 'Traveller'} size="sm" />
+                <span className="text-xs font-semibold text-gray-800">{user?.name || 'Traveller'}</span>
                 <span className="text-xs text-gray-400">· Traveller</span>
               </div>
 
-              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed pt-1">
-                {storySummary}
-              </p>
+              {storySummary && (
+                <p className="text-xs sm:text-sm text-gray-700 leading-relaxed pt-1">
+                  {storySummary}
+                </p>
+              )}
 
-              {/* 4 Photo gallery preview */}
-              <div className="grid grid-cols-4 gap-2 pt-2">
-                {[
-                  'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=400&q=80',
-                  'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=400&q=80',
-                  'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=400&q=80',
-                  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-                ].map((p, idx) => (
-                  <img
-                    key={idx}
-                    src={p}
-                    alt="Gallery thumbnail"
-                    className="h-16 sm:h-20 w-full object-cover rounded-xl border border-gray-100"
-                  />
-                ))}
-              </div>
+              {/* Photo gallery preview (real user photos only) */}
+              {storyPhotos.length > 0 && (
+                <div className="grid grid-cols-4 gap-2 pt-2">
+                  {storyPhotos.slice(0, 4).map((p, idx) => (
+                    <img
+                      key={idx}
+                      src={p}
+                      alt={`Gallery thumbnail ${idx + 1}`}
+                      className="h-16 sm:h-20 w-full object-cover rounded-xl border border-gray-100"
+                    />
+                  ))}
+                </div>
+              )}
 
               {/* Bottom Nav / Module Pills */}
               <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-100 text-xs">
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
-                  <CalendarDays className="w-3.5 h-3.5 text-primary" />
-                  <span>Itinerary</span>
-                </span>
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
-                  <Wallet className="w-3.5 h-3.5 text-primary" />
-                  <span>Expenses</span>
-                </span>
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
-                  <MapPin className="w-3.5 h-3.5 text-primary" />
-                  <span>Places</span>
-                </span>
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  <span>Tips</span>
-                </span>
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
-                  <Camera className="w-3.5 h-3.5 text-primary" />
-                  <span>Photos (12)</span>
-                </span>
+                {includedModules.itinerary && (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
+                    <CalendarDays className="w-3.5 h-3.5 text-primary" />
+                    <span>Itinerary</span>
+                  </span>
+                )}
+                {includedModules.expenses && (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
+                    <Wallet className="w-3.5 h-3.5 text-primary" />
+                    <span>Expenses</span>
+                  </span>
+                )}
+                {includedModules.places && (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
+                    <MapPin className="w-3.5 h-3.5 text-primary" />
+                    <span>Places ({selectedExpIds.length})</span>
+                  </span>
+                )}
+                {includedModules.foodTips && (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                    <span>Tips</span>
+                  </span>
+                )}
+                {includedModules.photosGallery && (
+                  <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 text-gray-700 border border-gray-200 font-medium">
+                    <Camera className="w-3.5 h-3.5 text-primary" />
+                    <span>Photos ({storyPhotos.length})</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>

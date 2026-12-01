@@ -73,12 +73,16 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         onClick={() => navigate(`/stories/${story.slug}`)}
         className="group flex items-center gap-3 p-2.5 rounded-xl bg-white border border-border/80 hover:border-primary/40 hover:shadow-subtle transition-all cursor-pointer text-left"
       >
-        <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-gray-100">
-          <img
-            src={story.coverImageUrl}
-            alt={story.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-          />
+        <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-emerald-50 flex items-center justify-center text-emerald-700">
+          {story.coverImageUrl ? (
+            <img
+              src={story.coverImageUrl}
+              alt={story.title}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+            />
+          ) : (
+            <Camera className="w-5 h-5" />
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <h5 className="font-heading font-medium text-xs sm:text-sm text-text line-clamp-1 group-hover:text-primary transition-colors">
@@ -103,13 +107,17 @@ export const StoryCard: React.FC<StoryCardProps> = ({
       >
         <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full">
           {/* Landscape Thumbnail (Matching Diary Screen) */}
-          <div className="relative w-20 min-[380px]:w-28 h-20 sm:w-36 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
-            <img
-              src={story.coverImageUrl}
-              alt={story.title}
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
-            />
+          <div className="relative w-20 min-[380px]:w-28 h-20 sm:w-36 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-emerald-50 border border-border shadow-xs flex items-center justify-center text-emerald-700">
+            {story.coverImageUrl ? (
+              <img
+                src={story.coverImageUrl}
+                alt={story.title}
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+            ) : (
+              <Camera className="w-6 h-6 text-emerald-700/70" />
+            )}
             {story.badge && (
               <div className="absolute bottom-1 left-1 bg-[#0D5A46]/90 backdrop-blur-xs text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 max-w-[90%] truncate">
                 {isFlameBadge ? (
@@ -164,7 +172,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               <span className="w-1 h-1 rounded-full bg-border shrink-0" />
               <span className="inline-flex items-center gap-1 text-text-muted shrink-0">
                 <Camera className="w-3.5 h-3.5 text-text-subtle shrink-0" />
-                <span>{story.photosCount || 28} photos</span>
+                <span>{story.photosCount ?? story.galleryImages?.length ?? 0} photos</span>
               </span>
             </div>
 
@@ -200,12 +208,16 @@ export const StoryCard: React.FC<StoryCardProps> = ({
       className="group bg-white rounded-2xl border border-gray-200/90 hover:border-emerald-500/30 overflow-hidden shadow-xs hover:shadow-card hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col text-left"
     >
       {/* Top Image Container */}
-      <div className="relative w-full h-32 sm:h-48 md:h-52 overflow-hidden bg-gray-100">
-        <img
-          src={story.coverImageUrl}
-          alt={story.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+      <div className="relative w-full h-32 sm:h-48 md:h-52 overflow-hidden bg-emerald-50 flex items-center justify-center text-emerald-700">
+        {story.coverImageUrl ? (
+          <img
+            src={story.coverImageUrl}
+            alt={story.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <Camera className="w-8 h-8 text-emerald-700/70" />
+        )}
 
         {/* Top-Left Badge */}
         {story.badge && (
