@@ -32,6 +32,13 @@ const BASE_URL = resolveApiBaseUrl();
 export const getBackendOrigin = (): string =>
   BASE_URL.replace(/\/api(\/v1)?\/?$/, '');
 
+export const getGoogleAuthOrigin = (): string => {
+  if (typeof window !== 'undefined' && window.location.hostname === 'tripzobox.com') {
+    return window.location.origin;
+  }
+  return getBackendOrigin();
+};
+
 let lastWarmupAt = 0;
 
 /**
@@ -285,7 +292,7 @@ export const authApi = {
   },
 
   getGoogleAuthUrl: (redirectPath?: string): string => {
-    const origin = getBackendOrigin();
+    const origin = getGoogleAuthOrigin();
     const params = new URLSearchParams();
     if (
       redirectPath &&
