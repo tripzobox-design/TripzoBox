@@ -1182,22 +1182,23 @@ export const TripDetailsPage: React.FC = () => {
                 )}
               </div>
             )}
-            {infoTab === 'images' && (
-              <div className="pt-3 sm:pt-4 lg:pt-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-heading font-semibold text-base text-text">Trip Images</h4>
-                  <span className="text-xs text-text-muted">
-                    {[...new Set([trip.coverImageUrl, ...(trip.galleryImages || [])])].filter(Boolean).length} Photos
-                  </span>
+            {infoTab === 'images' && (() => {
+              const tripImages = [...new Set([trip.coverImageUrl, ...(trip.galleryImages || [])])].filter(Boolean);
+              return (
+                <div className="pt-3 sm:pt-4 lg:pt-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-heading font-semibold text-base text-text">Trip Images</h4>
+                    <span className="text-xs text-text-muted">
+                      {tripImages.length} {tripImages.length === 1 ? 'Photo' : 'Photos'}
+                    </span>
+                  </div>
+                  <EcommerceImageGallery
+                    images={tripImages}
+                    title={trip.name}
+                  />
                 </div>
-                {/* Flipkart / Amazon Style Interactive Image Showcase & Thumbnail Rail */}
-                <EcommerceImageGallery
-                  images={[...new Set([trip.coverImageUrl, ...(trip.galleryImages || [])])]}
-                  title={trip.name}
-                  aspectRatio="aspect-[4/3] sm:aspect-[16/10]"
-                />
-              </div>
-            )}
+              );
+            })()}
 
             {infoTab === 'contact' && (
               <div className="pt-3 sm:pt-4 lg:pt-6 space-y-4">
