@@ -1238,34 +1238,50 @@ export const oauthLogin = async (
   }
 };
 
-const wantsHtmlResponse = (req: Request): boolean => {
-  const accept = (req.headers.accept || '').toLowerCase();
-  return accept.includes('text/html');
-};
-
-const wantsJsonOnlyResponse = (req: Request): boolean => {
+export const wantsJsonOnlyResponse = (req: Request): boolean => {
   const accept = (req.headers.accept || '').toLowerCase();
   return accept.includes('application/json') && !accept.includes('text/html');
+};
+
+export const handleOAuthRouteError = (
+  req: Request,
+  res: Response,
+  options: {
+    code: string;
+    message: string;
+    statusCode?: number;
+    mode?: 'login' | 'reauth';
+    redirectPath?: string;
+  }
+): void => {
+  const { code, message, statusCode = 400, mode = 'login', redirectPath } = options;
+  if (wantsJsonOnlyResponse(req)) {
+    sendError(res, message, statusCode);
+    return;
+  }
+  res.redirect(
+    buildFrontendErrorRedirect(code, message, {
+      mode,
+      redirectPath,
+    })
+  );
 };
 
 export const googleOAuthInit = async (req: Request, res: Response): Promise<void> => {
   const isProd = config.nodeEnv === 'production';
   const mode = req.query.mode === 'reauth' ? 'reauth' : 'login';
+  const redirectPath = typeof req.query.redirect === 'string' ? req.query.redirect : undefined;
 
   try {
     const googleEnabled = await isGoogleAuthEnabledOnInit();
     if (!googleEnabled) {
-      const message = 'Google Sign-In is currently disabled by administrator.';
-      if (wantsHtmlResponse(req)) {
-        res.redirect(
-          buildFrontendErrorRedirect('google_disabled', message, {
-            mode,
-            redirectPath: typeof req.query.redirect === 'string' ? req.query.redirect : undefined,
-          })
-        );
-        return;
-      }
-      sendError(res, message, 403);
+      handleOAuthRouteError(req, res, {
+        code: 'google_disabled',
+        message: 'Google Sign-In is currently disabled by administrator.',
+        statusCode: 403,
+        mode,
+        redirectPath,
+      });
       return;
     }
 
@@ -1306,16 +1322,13 @@ export const googleOAuthInit = async (req: Request, res: Response): Promise<void
         ? error.message
         : 'Google OAuth initialization failed.';
 
-    if (wantsHtmlResponse(req)) {
-      res.redirect(
-        buildFrontendErrorRedirect(code, message, {
-          mode,
-          redirectPath: typeof req.query.redirect === 'string' ? req.query.redirect : undefined,
-        })
-      );
-      return;
-    }
-    sendError(res, message, statusCode);
+    handleOAuthRouteError(req, res, {
+      code,
+      message,
+      statusCode,
+      mode,
+      redirectPath,
+    });
   }
 };
 
@@ -1330,38 +1343,30 @@ export const googleOAuthCallback = async (req: Request, res: Response): Promise<
     path: '/',
   });
 
-  const authSettings = await getAuthSettings();
-  if (!authSettings.googleAuth?.enabled) {
-    const message = 'Google Sign-In is currently disabled by administrator.';
-    if (wantsJsonOnlyResponse(req)) {
-      sendError(res, message, 403);
-      return;
-    }
-    res.redirect(
-      buildFrontendErrorRedirect('google_disabled', message, {
-        redirectPath: '/login',
-      })
-    );
-    return;
-  }
-
   let callbackMode: 'login' | 'reauth' = 'login';
   let callbackRedirect: string | undefined;
 
   const respondCallbackError = (code: string, message: string, statusCode = 400): void => {
-    if (wantsJsonOnlyResponse(req)) {
-      sendError(res, message, statusCode);
-      return;
-    }
-    res.redirect(
-      buildFrontendErrorRedirect(code, message, {
-        mode: callbackMode,
-        redirectPath: callbackRedirect,
-      })
-    );
+    handleOAuthRouteError(req, res, {
+      code,
+      message,
+      statusCode,
+      mode: callbackMode,
+      redirectPath: callbackRedirect,
+    });
   };
 
   try {
+    const authSettings = await getAuthSettings();
+    if (!authSettings.googleAuth?.enabled) {
+      respondCallbackError(
+        'google_disabled',
+        'Google Sign-In is currently disabled by administrator.',
+        403
+      );
+      return;
+    }
+
     const oauthConfig = getGoogleOAuthConfig();
     if (!oauthConfig.isConfigured) {
       respondCallbackError(

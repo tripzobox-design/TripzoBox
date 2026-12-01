@@ -306,9 +306,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         invalid_state: 'Security verification failed during Google sign-in. Please try again.',
         unverified_email: 'Your Google email address must be verified before signing in.',
         suspended: 'Your TripzoBox account is suspended.',
+        deleted: 'This TripzoBox account has been permanently deleted.',
         account_conflict: 'This email is already linked to a different Google account.',
+        account_mismatch: 'Please select the Google account linked to your TripzoBox profile.',
         missing_code: 'Google did not return an authorization code. Please try again.',
         google_error: 'Google authentication failed. Please try again.',
+        google_disabled: 'Google Sign-In is currently disabled by administrator.',
+        rate_limited: 'Too many authentication attempts. Please try again in a few minutes.',
+        code_expired: 'Your sign-in session expired. Please try again.',
+        code_already_used: 'This sign-in link has already been used. Please try again.',
         auth_failed: 'Unable to complete Google authentication. Please try again.',
       };
       const resolvedMsg =

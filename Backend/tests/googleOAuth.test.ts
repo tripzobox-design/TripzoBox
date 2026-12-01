@@ -99,6 +99,12 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
       .set('Accept', 'text/html');
     expect(browserRes.status).toBe(302);
     expect(browserRes.headers.location).toContain('http://localhost:5173/login?oauth_error=missing_credentials');
+
+    const wildcardRes = await request(app)
+      .get('/api/auth/google')
+      .set('Accept', '*/*');
+    expect(wildcardRes.status).toBe(302);
+    expect(wildcardRes.headers.location).toContain('http://localhost:5173/login?oauth_error=missing_credentials');
   });
 
   it('GET /api/auth/google initializes OAuth with state, PKCE, callback URL, and HttpOnly state cookie', async () => {
@@ -473,5 +479,19 @@ describe('TripzoBox Google OAuth 2.0 Integration Tests', () => {
     expect(res.status).toBe(302);
     const authUrl = new URL(getLocationHeader(res));
     expect(authUrl.origin).toBe('https://accounts.google.com');
+  });
+
+  it('redirects unknown /api/auth/google/* browser GET paths to frontend login error UI instead of exposing backend 404 JSON', async () => {
+    const browserRes = await request(app)
+      .get('/api/auth/google/unexpected-subpath')
+      .set('Accept', 'text/html');
+    expect(browserRes.status).toBe(302);
+    expect(getLocationHeader(browserRes)).toContain('http://localhost:5173/login?oauth_error=auth_failed');
+
+    const apiRes = await request(app)
+      .get('/api/auth/google/unexpected-subpath')
+      .set('Accept', 'application/json');
+    expect(apiRes.status).toBe(404);
+    expect(apiRes.body.success).toBe(false);
   });
 });

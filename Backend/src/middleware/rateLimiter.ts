@@ -22,8 +22,14 @@ export const rateLimiter = (options: {
   windowMs: number; // e.g. 15 * 60 * 1000 (15 min)
   max: number; // e.g. 20 attempts
   message?: string;
+  onLimitExceeded?: (req: Request, res: Response, retryAfterSeconds: number, message: string) => void;
 }) => {
-  const { windowMs, max, message = 'Too many requests from this IP, please try again later.' } = options;
+  const {
+    windowMs,
+    max,
+    message = 'Too many requests from this IP, please try again later.',
+    onLimitExceeded,
+  } = options;
 
   return (req: Request, res: Response, next: NextFunction): void => {
     // In test environment, bypass rate limiter
@@ -48,6 +54,10 @@ export const rateLimiter = (options: {
     if (record.count >= max) {
       const retryAfterSeconds = Math.ceil((record.resetAt - now) / 1000);
       res.setHeader('Retry-After', retryAfterSeconds);
+      if (onLimitExceeded) {
+        onLimitExceeded(req, res, retryAfterSeconds, message);
+        return;
+      }
       sendError(res, message, 429);
       return;
     }
