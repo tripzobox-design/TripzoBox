@@ -1,14 +1,13 @@
 import { confirmAction } from '../lib/confirmAction';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, BookOpen, Lock } from 'lucide-react';
+import { Plus, BookOpen, Lock, ArrowRight } from 'lucide-react';
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { DiaryEntryCard } from '../components/feature/DiaryEntryCard';
-import { StoryCard } from '../components/feature/StoryCard';
-import { StoriesPage } from './StoriesPage';
+import { StoriesPage, DiaryStoriesTab } from './StoriesPage';
 import { DiaryEntry } from '../types';
 import { Modal } from '../components/ui/Modal';
 import { Input, Textarea, Select } from '../components/ui/Input';
@@ -20,38 +19,57 @@ export const TravelDiaryPage: React.FC = () => {
   const { entries, stories, deleteEntry, updateEntry } = useDiary();
   const { success } = useToast();
 
-  const paramTab = searchParams.get('tab');
-  const initialTab =
-    paramTab === 'travel-stories' || paramTab === 'travel_stories' || paramTab === 'stories'
-      ? 'travel-stories'
-      : paramTab === 'published' || paramTab === 'mine'
-      ? 'published'
-      : 'entries';
+  const resolveTabFromParam = (paramTab: string | null): DiaryStoriesTab => {
+    if (paramTab === 'travel-stories' || paramTab === 'travel_stories' || paramTab === 'stories') {
+      return 'all';
+    }
+    if (paramTab === 'mine') {
+      return 'mine';
+    }
+    if (paramTab === 'published') {
+      return 'published';
+    }
+    return 'entries';
+  };
 
-  const [activeTab, setActiveTab] = useState<'entries' | 'travel-stories' | 'published'>(initialTab);
+  const paramTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<DiaryStoriesTab>(() => resolveTabFromParam(paramTab));
+  const [entrySearchQuery, setEntrySearchQuery] = useState('');
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
 
   // Sync tab with URL
   React.useEffect(() => {
-    if (paramTab === 'travel-stories' || paramTab === 'travel_stories' || paramTab === 'stories') {
-      setActiveTab('travel-stories');
-    } else if (paramTab === 'published' || paramTab === 'mine') {
-      setActiveTab('published');
-    } else if (paramTab === 'entries') {
-      setActiveTab('entries');
-    }
+    setActiveTab(resolveTabFromParam(paramTab));
   }, [paramTab]);
 
-  const handleTabChange = (tab: 'entries' | 'travel-stories' | 'published') => {
+  const handleStoriesTabChange = (tab: DiaryStoriesTab) => {
     setActiveTab(tab);
-    setSearchParams({ tab });
+    const urlTab = tab === 'all' ? 'travel-stories' : tab;
+    setSearchParams({ tab: urlTab });
   };
 
-  const myStories = stories.filter(
-    (s) =>
-      (s.author?.id && user?.id && s.author.id === user.id) ||
-      (Boolean(user?.username) && s.author?.username === user.username)
+  const publishedStoriesCount = useMemo(
+    () =>
+      stories.filter((s) => {
+        const isAuthor =
+          (s.author?.id && user?.id && s.author.id === user.id) ||
+          (Boolean(user?.username) && s.author?.username === user.username);
+        return Boolean(isAuthor) && s.visibility !== 'private';
+      }).length,
+    [stories, user?.id, user?.username]
   );
+
+  const visibleEntries = useMemo(() => {
+    const q = entrySearchQuery.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter(
+      (entry) =>
+        entry.place.toLowerCase().includes(q) ||
+        entry.category.toLowerCase().includes(q) ||
+        entry.text.toLowerCase().includes(q) ||
+        entry.date.toLowerCase().includes(q)
+    );
+  }, [entries, entrySearchQuery]);
 
   // Edit form state
   const [editPlace, setEditPlace] = useState('');
@@ -59,7 +77,7 @@ export const TravelDiaryPage: React.FC = () => {
   const [editText, setEditText] = useState('');
 
   const handleOpenEdit = async (entry: DiaryEntry) => {
-    if (!await confirmAction('edit', 'this experience')) return;
+    if (!(await confirmAction('edit', 'this experience'))) return;
     setEditingEntry(entry);
     setEditPlace(entry.place);
     setEditCategory(entry.category);
@@ -80,163 +98,111 @@ export const TravelDiaryPage: React.FC = () => {
     setEditingEntry(null);
   };
 
-  return (
-    <div className="flex flex-col gap-6 text-left w-full max-w-7xl 2xl:max-w-[1536px] mx-auto">
-      {/* 1. HEADER (Matching Screen 8) */}
-      <div className="flex items-center justify-between gap-3 pb-0 sm:pb-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-heading font-bold text-xl sm:text-3xl text-text">
-            My Travel Diary
-          </h1>
-          <p className="text-xs sm:text-sm text-text-muted mt-0.5">
-            Record your journey, collect memories, inspire others.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center">
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => navigate('/app/diary/add')}
-            icon={<Plus className="w-4 h-4" />}
-            className="!rounded-full !min-h-[40px] !gap-1.5 !px-3 sm:!px-4 !text-xs sm:!text-sm !font-semibold whitespace-nowrap shadow-subtle hover:shadow-hover border border-emerald-600/20"
-            aria-label="Add experience"
-          >
-            <span className="sm:hidden">Add entry</span><span className="hidden sm:inline">Add Experience</span>
-          </Button>
-        </div>
+  const entriesContent = (
+    <>
+      <div className="bg-white rounded-2xl p-3.5 border border-gray-200/90 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs text-text-muted shadow-2xs">
+        <span className="flex items-start sm:items-center gap-1.5 min-w-0 leading-relaxed">
+          <Lock className="w-3.5 h-3.5 text-text-subtle shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            Entries are private by default until you compose and publish them into a story.
+          </span>
+        </span>
+        <span className="font-semibold text-text shrink-0 sm:ml-2">
+          {visibleEntries.length} {visibleEntries.length === 1 ? 'memory' : 'memories'}
+        </span>
       </div>
 
-      {/* 2. SUB-TABS (My Entries vs Travel Stories vs Published Stories) */}
-      <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar pb-1">
-        <button
-          type="button"
-          onClick={() => handleTabChange('entries')}
-          className={`relative px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shrink-0 cursor-pointer ${
-            activeTab === 'entries'
-              ? 'bg-white text-primary shadow-subtle border border-border border-b-2 border-b-primary font-bold'
-              : 'bg-white/60 text-text-muted hover:text-text hover:bg-white border border-border/60'
-          }`}
-        >
-          My Entries ({entries.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('travel-stories')}
-          className={`relative px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shrink-0 cursor-pointer ${
-            activeTab === 'travel-stories'
-              ? 'bg-white text-primary shadow-subtle border border-border border-b-2 border-b-primary font-bold'
-              : 'bg-white/60 text-text-muted hover:text-text hover:bg-white border border-border/60'
-          }`}
-        >
-          Travel Stories ({stories.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('published')}
-          className={`relative px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shrink-0 cursor-pointer ${
-            activeTab === 'published'
-              ? 'bg-white text-primary shadow-subtle border border-border border-b-2 border-b-primary font-bold'
-              : 'bg-white/60 text-text-muted hover:text-text hover:bg-white border border-border/60'
-          }`}
-        >
-          Published Stories ({myStories.length})
-        </button>
-      </div>
-
-      {/* 3. SUB-TAB CONTENT */}
-      {activeTab === 'entries' && (
-        <div className="space-y-4">
-          <div className="bg-light-bg rounded-xl p-3.5 border border-border flex items-center justify-between text-xs text-text-muted">
-            <span className="flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-text-subtle" />
-              Entries are private by default until you compose and publish them into a story.
-            </span>
-            <span className="font-semibold text-text shrink-0 ml-2">{entries.length} memories</span>
-          </div>
-
-          <div className="space-y-3.5">
-            {entries.length > 0 ? (
-              entries.map((entry) => (
-                <DiaryEntryCard
-                  key={entry.id}
-                  entry={entry}
-                  onEdit={handleOpenEdit}
-                  onDelete={async (id) => {
-                    if (!await confirmAction('delete', 'this diary entry')) return;
-                    deleteEntry(id);
-                    success('Entry deleted.');
-                  }}
-                  onAddToStory={() => {
-                    navigate('/app/diary/create-story');
-                  }}
-                />
-              ))
-            ) : (
-              <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-border space-y-2.5">
-                <BookOpen className="w-8 h-8 text-text-subtle mx-auto" />
-                <p className="font-heading font-semibold text-sm text-text">No diary entries yet</p>
-                <p className="text-xs text-text-muted max-w-sm mx-auto">
-                  Record your private travel notes, photos, and memories from your journeys.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/app/diary/add')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Experience</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'travel-stories' && (
-        <StoriesPage
-          embedded
-          onSelectDiaryEntries={() => handleTabChange('entries')}
-        />
-      )}
-
-      {activeTab === 'published' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs sm:text-sm text-text-muted">
-              Stories you have composed and published for the global Tripzobox community:
+      <div className="space-y-3.5">
+        {visibleEntries.length > 0 ? (
+          visibleEntries.map((entry) => (
+            <DiaryEntryCard
+              key={entry.id}
+              entry={entry}
+              onEdit={handleOpenEdit}
+              onDelete={async (id) => {
+                if (!(await confirmAction('delete', 'this diary entry'))) return;
+                deleteEntry(id);
+                success('Entry deleted.');
+              }}
+              onAddToStory={() => {
+                navigate('/app/diary/create-story');
+              }}
+            />
+          ))
+        ) : (
+          <div className="p-10 text-center bg-white rounded-2xl border border-gray-200/90 shadow-xs space-y-2.5">
+            <BookOpen className="w-8 h-8 text-text-subtle mx-auto" />
+            <p className="font-heading font-semibold text-sm text-text">
+              {entrySearchQuery.trim() ? 'No matching diary entries found' : 'No diary entries yet'}
             </p>
-            <button
-              type="button"
-              onClick={() => navigate('/app/diary/create-story')}
-              className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-            >
-              + New Story
-            </button>
-          </div>
-          <div className="space-y-3 sm:space-y-3.5">
-            {myStories.length > 0 ? (
-              myStories.map((story) => (
-                <StoryCard key={story.id} story={story} variant="horizontal" />
-              ))
+            <p className="text-xs text-text-muted max-w-sm mx-auto">
+              {entrySearchQuery.trim()
+                ? 'Try clearing your search query to see all saved memories.'
+                : 'Record your private travel notes, photos, and memories from your journeys.'}
+            </p>
+            {entrySearchQuery.trim() ? (
+              <button
+                type="button"
+                onClick={() => setEntrySearchQuery('')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+              >
+                <span>Clear search</span>
+              </button>
             ) : (
-              <div className="p-8 text-center bg-light-bg rounded-2xl border border-border text-xs sm:text-sm text-text-muted">
-                <p className="font-semibold text-gray-700">You haven't composed a public story yet.</p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/app/diary/create-story')}
-                  className="inline-block mt-2 font-semibold text-primary underline"
-                >
-                  Compose your first story &rarr;
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/app/diary/add')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Experience</span>
+              </button>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    </>
+  );
 
-      {/* Floating Compose Story FAB — mobile only, above bottom nav */}
-      {activeTab !== 'travel-stories' && (
+  const entriesSidebarAction = (
+    <div className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-xs text-left space-y-3">
+      <div className="flex items-center gap-2 text-primary">
+        <BookOpen className="w-4 h-4" />
+        <h2 className="font-heading font-bold text-sm text-gray-900">Record a Memory</h2>
+      </div>
+      <p className="text-xs text-gray-600 leading-relaxed">
+        Capture quick notes, dates, and photos privately in your travel log.
+      </p>
+      <button
+        type="button"
+        onClick={() => navigate('/app/diary/add')}
+        className="w-full bg-[#0D5A46] hover:bg-emerald-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        <span>Add Experience</span>
+        <ArrowRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="w-full text-left">
+      <StoriesPage
+        embedded
+        activeTab={activeTab}
+        onTabChange={handleStoriesTabChange}
+        onSelectDiaryEntries={() => handleStoriesTabChange('entries')}
+        entriesCount={entries.length}
+        publishedCount={publishedStoriesCount}
+        searchQueryOverride={activeTab === 'entries' ? entrySearchQuery : undefined}
+        onSearchQueryChange={activeTab === 'entries' ? setEntrySearchQuery : undefined}
+        entriesContent={entriesContent}
+        entriesSidebarAction={entriesSidebarAction}
+        onAddExperience={() => navigate('/app/diary/add')}
+      />
+
+      {/* Floating Compose Story FAB — mobile only on Diary Entries, above bottom nav */}
+      {activeTab === 'entries' && (
         <button
           type="button"
           onClick={() => navigate('/app/diary/create-story')}

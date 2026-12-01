@@ -8,6 +8,17 @@ export const FeaturePageLayout: React.FC = () => {
   const { isLoggedIn } = useAuth();
   const location = useLocation();
   if (!isLoggedIn) return <Navigate to="/login" replace state={{ from: location }} />;
+  const isFullBleedLayout =
+    location.pathname === '/app/diary' || location.pathname === '/app/diary/';
+  if (isFullBleedLayout) {
+    return (
+      <div className="w-full min-w-0 flex-1 overflow-x-hidden bg-light-bg">
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
+      </div>
+    );
+  }
   const isExpandedLayout =
     location.pathname.includes('/account-security') ||
     location.pathname.includes('/profile') ||

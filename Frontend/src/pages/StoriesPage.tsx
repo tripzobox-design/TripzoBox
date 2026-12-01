@@ -29,22 +29,56 @@ const TRAVEL_STYLES_COL2 = ['Relaxation', 'Backpacking', 'Photography'] as const
 const LANGUAGES_COL1 = ['Hindi', 'Tamil'] as const;
 const LANGUAGES_COL2 = ['English', 'Others'] as const;
 
+export type DiaryStoriesTab = 'all' | 'mine' | 'entries' | 'published';
+
 export interface StoriesPageProps {
   embedded?: boolean;
+  activeTab?: DiaryStoriesTab;
+  onTabChange?: (tab: DiaryStoriesTab) => void;
   onSelectDiaryEntries?: () => void;
+  entriesCount?: number;
+  publishedCount?: number;
+  searchQueryOverride?: string;
+  onSearchQueryChange?: (q: string) => void;
+  entriesContent?: React.ReactNode;
+  entriesSidebarAction?: React.ReactNode;
+  onAddExperience?: () => void;
 }
 
 export const StoriesPage: React.FC<StoriesPageProps> = ({
   embedded = false,
+  activeTab: controlledTab,
+  onTabChange,
   onSelectDiaryEntries,
+  entriesCount = 0,
+  publishedCount,
+  searchQueryOverride,
+  onSearchQueryChange,
+  entriesContent,
+  entriesSidebarAction,
+  onAddExperience,
 }) => {
   const { stories } = useDiary();
   const { user, isLoggedIn } = useAuth();
   const navigate = useNavigate();
 
   // Search & Filter State
-  const [activeTab, setActiveTab] = useState<'all' | 'mine'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [internalTab, setInternalTab] = useState<DiaryStoriesTab>('all');
+  const activeTab: DiaryStoriesTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: DiaryStoriesTab) => {
+    if (controlledTab === undefined) {
+      setInternalTab(tab);
+    }
+    onTabChange?.(tab);
+  };
+  const [internalSearchQuery, setInternalSearchQuery] = useState('');
+  const searchQuery = searchQueryOverride ?? internalSearchQuery;
+  const setSearchQuery = (val: string) => {
+    if (searchQueryOverride === undefined) {
+      setInternalSearchQuery(val);
+    }
+    onSearchQueryChange?.(val);
+  };
   const [destinationFilter, setDestinationFilter] = useState('');
   const [selectedTripType, setSelectedTripType] = useState<string>('All');
   const [selectedDuration, setSelectedDuration] = useState<string>('All');
@@ -104,6 +138,16 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
         (Boolean(user?.username) && story.author?.username === user.username)
     );
 
+  const ownPublishedStoriesCount = useMemo(
+    () =>
+      stories.filter(
+        (story) => isOwnStory(story) && story.visibility !== 'private'
+      ).length,
+    [stories, user?.id, user?.username]
+  );
+
+  const resolvedPublishedCount = publishedCount ?? ownPublishedStoriesCount;
+
   // Filtered & Sorted Stories
   const visibleStories = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -115,6 +159,9 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
         return false;
       }
       if (activeTab === 'mine' && (!isLoggedIn || !isOwnStory(story))) {
+        return false;
+      }
+      if (activeTab === 'published' && (!isLoggedIn || !isOwnStory(story) || story.visibility === 'private')) {
         return false;
       }
 
@@ -423,13 +470,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
   );
 
   return (
-    <div
-      className={
-        embedded
-          ? 'w-full text-left bg-light-bg rounded-3xl border border-gray-200/80 overflow-hidden shadow-xs'
-          : 'w-full text-left bg-light-bg min-h-screen'
-      }
-    >
+    <div className="w-full text-left bg-light-bg min-h-screen">
       {/* ========================================================================= */}
       {/* 1. PANORAMIC HERO BANNER WITH DOODLE QUOTE & EMBEDDED SEARCH */}
       {/* ========================================================================= */}
@@ -446,48 +487,73 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
         {/* Soft Multi-stop Gradient Overlay for Readability */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-45% to-transparent" />
 
-        <div
-          className={`relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 ${
-            embedded ? 'py-6 sm:py-9 lg:py-11' : 'py-8 sm:py-12 lg:py-16'
-          }`}
-        >
+        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             {/* Left Content Area */}
-            <div className="max-w-xl text-left z-10">
-              {/* Tab Switcher: My Diary Entries vs Travel Stories */}
-              <div className="flex items-center gap-2 mb-3">
+            <div className="max-w-2xl text-left z-10">
+              {/* Tab Switcher: My Trip Diary vs Travel Stories */}
+              <div className="flex flex-wrap items-center gap-2 mb-3">
                 <button
                   type="button"
-                  onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary'))}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80 transition-all cursor-pointer shadow-2xs"
+                  onClick={() => {
+                    if (onSelectDiaryEntries) {
+                      onSelectDiaryEntries();
+                    } else if (embedded) {
+                      setActiveTab('entries');
+                    } else {
+                      navigate('/app/diary');
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                    activeTab === 'entries'
+                      ? 'bg-[#0D5A46] text-white font-bold'
+                      : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
+                  }`}
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-primary" />
+                  <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'entries' ? 'text-emerald-200' : 'text-primary'}`} />
                   <span>My Trip Diary</span>
                 </button>
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0D5A46] text-white shadow-2xs">
-                  <Compass className="w-3.5 h-3.5 text-emerald-200" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeTab === 'entries') {
+                      setActiveTab('all');
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                    activeTab !== 'entries'
+                      ? 'bg-[#0D5A46] text-white font-bold'
+                      : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
+                  }`}
+                >
+                  <Compass className={`w-3.5 h-3.5 ${activeTab !== 'entries' ? 'text-emerald-200' : 'text-primary'}`} />
                   <span>Travel Stories</span>
-                </div>
+                </button>
               </div>
 
               <p className="text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1.5">
-                REAL PEOPLE. REAL JOURNEYS.
+                {activeTab === 'entries' ? 'PRIVATE JOURNEY LOG' : 'REAL PEOPLE. REAL JOURNEYS.'}
               </p>
               <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
-                Travel Stories
+                {activeTab === 'entries' ? 'My Travel Diary' : 'Travel Stories'}
               </h1>
               <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed max-w-lg">
-                Discover honest stories, hidden gems and practical tips from travellers around
-                the world.
+                {activeTab === 'entries'
+                  ? 'Record your journey, collect memories, and publish highlights into inspiring stories.'
+                  : 'Discover honest stories, hidden gems and practical tips from travellers around the world.'}
               </p>
 
               {/* Embedded Search Input */}
-              <div className="mt-5 sm:mt-6 flex items-center gap-3 rounded-full border border-gray-200/90 bg-white px-4 py-3 shadow-xs max-w-lg">
+              <div className="mt-5 sm:mt-6 flex items-center gap-3 rounded-full border border-gray-200/90 bg-white px-4 py-3 shadow-xs max-w-xl">
                 <Search className="w-4 h-4 text-emerald-700 shrink-0" />
                 <input
                   type="text"
-                  aria-label="Search stories"
-                  placeholder="Search stories, destinations, or travellers..."
+                  aria-label={activeTab === 'entries' ? 'Search diary entries' : 'Search stories'}
+                  placeholder={
+                    activeTab === 'entries'
+                      ? 'Search diary entries, places, or notes...'
+                      : 'Search stories, destinations, or travellers...'
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full min-w-0 bg-transparent outline-none text-xs sm:text-sm text-gray-800 placeholder-gray-400"
@@ -524,16 +590,16 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* 2. SUB-HEADER TOOLBAR (All / My Stories, Mobile Filter, View Mode & Sort) */}
+      {/* 2. SUB-HEADER TOOLBAR (All / My Stories / Diary Entries / Published Stories) */}
       {/* ========================================================================= */}
       <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
           {/* Left: Tab Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          <div className="flex flex-wrap items-center gap-2 py-0.5">
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-4 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'all'
                   ? 'bg-[#0D5A46] text-white shadow-xs'
                   : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
@@ -550,7 +616,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   setActiveTab('mine');
                 }
               }}
-              className={`px-4 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'mine'
                   ? 'bg-[#0D5A46] text-white shadow-xs'
                   : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
@@ -559,92 +625,122 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
               My Stories
             </button>
             {isLoggedIn && (
-              <button
-                type="button"
-                onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary'))}
-                className="px-4 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50 flex items-center gap-1.5 shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-                <span>My Diary Entries</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary'))}
+                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                    activeTab === 'entries'
+                      ? 'bg-[#0D5A46] text-white shadow-xs'
+                      : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
+                  }`}
+                >
+                  <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'entries' ? 'text-emerald-200' : 'text-emerald-700'}`} />
+                  <span>My Diary Entries{embedded ? ` (${entriesCount})` : ''}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('published')}
+                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                    activeTab === 'published'
+                      ? 'bg-[#0D5A46] text-white shadow-xs'
+                      : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
+                  }`}
+                >
+                  Published Stories ({resolvedPublishedCount})
+                </button>
+              </>
             )}
           </div>
 
-          {/* Right Toolbar: Mobile Filter Trigger, Create Story, View Mode, Sort */}
+          {/* Right Toolbar: Add Experience (on Entries) or Filters / Create / View Mode / Sort */}
           <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
-            {/* Mobile Filter Button (lg:hidden) */}
-            <button
-              type="button"
-              onClick={() => setIsMobileFilterOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200/90 bg-white hover:bg-emerald-50/50 text-xs font-semibold text-gray-700 hover:text-[#0D5A46] shadow-2xs transition-all cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="bg-[#0D5A46] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            {/* Mobile Create Story Button (lg:hidden) */}
-            <button
-              type="button"
-              onClick={handleCreateStory}
-              className="lg:hidden inline-flex items-center gap-1 bg-[#0D5A46] text-white px-3 py-2 rounded-xl text-xs font-bold hover:bg-emerald-800 shadow-2xs transition-all cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Create</span>
-            </button>
-
-            {/* View Mode Toggle (List / Grid) */}
-            <div className="flex items-center bg-white border border-gray-200/90 rounded-xl p-0.5 shadow-2xs">
+            {activeTab === 'entries' ? (
               <button
                 type="button"
-                onClick={() => setViewMode('list')}
-                title="Diary List View"
-                aria-label="Diary List View"
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'list'
-                    ? 'bg-[#0D5A46] text-white shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
+                onClick={() => (onAddExperience ? onAddExperience() : navigate('/app/diary/add'))}
+                className="inline-flex items-center gap-1.5 bg-[#0D5A46] hover:bg-emerald-800 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer"
               >
-                <List className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>Add Experience</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Grid View"
-                aria-label="Grid View"
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  viewMode === 'grid'
-                    ? 'bg-[#0D5A46] text-white shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Sort by Dropdown */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-gray-500 font-medium hidden sm:inline">Sort:</span>
-              <div className="relative">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  aria-label="Sort stories by"
-                  className="appearance-none bg-white border border-gray-200/90 rounded-xl px-3 py-1.5 pr-7 text-xs font-semibold text-gray-800 shadow-2xs hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+            ) : (
+              <>
+                {/* Mobile Filter Button (lg:hidden) */}
+                <button
+                  type="button"
+                  onClick={() => setIsMobileFilterOpen(true)}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200/90 bg-white hover:bg-emerald-50/50 text-xs font-semibold text-gray-700 hover:text-[#0D5A46] shadow-2xs transition-all cursor-pointer"
                 >
-                  <option value="latest">Latest</option>
-                  <option value="popular">Most Popular</option>
-                  <option value="rating">Highest Rated</option>
-                  <option value="photos">Most Photos</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            </div>
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="bg-[#0D5A46] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Mobile Create Story Button (lg:hidden) */}
+                <button
+                  type="button"
+                  onClick={handleCreateStory}
+                  className="lg:hidden inline-flex items-center gap-1 bg-[#0D5A46] text-white px-3 py-2 rounded-xl text-xs font-bold hover:bg-emerald-800 shadow-2xs transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Create</span>
+                </button>
+
+                {/* View Mode Toggle (List / Grid) */}
+                <div className="flex items-center bg-white border border-gray-200/90 rounded-xl p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    title="Diary List View"
+                    aria-label="Diary List View"
+                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                      viewMode === 'list'
+                        ? 'bg-[#0D5A46] text-white shadow-2xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    title="Grid View"
+                    aria-label="Grid View"
+                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'bg-[#0D5A46] text-white shadow-2xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Sort by Dropdown */}
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-gray-500 font-medium hidden sm:inline">Sort:</span>
+                  <div className="relative">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      aria-label="Sort stories by"
+                      className="appearance-none bg-white border border-gray-200/90 rounded-xl px-3 py-1.5 pr-7 text-xs font-semibold text-gray-800 shadow-2xs hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    >
+                      <option value="latest">Latest</option>
+                      <option value="popular">Most Popular</option>
+                      <option value="rating">Highest Rated</option>
+                      <option value="photos">Most Photos</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -723,156 +819,184 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* 4. MAIN CONTENT: 2-COLUMN SPLIT (GRID/LIST + DESKTOP STICKY SIDEBAR) */}
+      {/* 4. MAIN CONTENT: 2-COLUMN SPLIT (GRID/LIST/ENTRIES + DESKTOP STICKY SIDEBAR) */}
       {/* ========================================================================= */}
-      <main className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+      <main className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_300px] gap-6 lg:gap-8 items-start">
           {/* ===================================================================== */}
-          {/* LEFT COLUMN: ACTIVE FILTERS TRAY + STORY CARDS */}
+          {/* LEFT COLUMN: DIARY ENTRIES OR ACTIVE FILTERS + STORY CARDS */}
           {/* ===================================================================== */}
-          <div className="min-w-0 space-y-4">
-            {/* Active Filters Pill Bar */}
-            {activeFilterCount > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-200/90 p-3 flex flex-wrap items-center gap-2 shadow-2xs">
-                <span className="text-xs font-bold text-gray-500 mr-1">Active filters:</span>
-
-                {destinationFilter && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Destination: {destinationFilter}
-                    <button
-                      type="button"
-                      onClick={() => setDestinationFilter('')}
-                      className="hover:text-emerald-950 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-
-                {selectedTripType !== 'All' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Type: {selectedTripType}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTripType('All')}
-                      className="hover:text-emerald-950 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-
-                {selectedDuration !== 'All' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Duration: {selectedDuration}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDuration('All')}
-                      className="hover:text-emerald-950 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-
-                {selectedStyles.map((style) => (
-                  <span
-                    key={style}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
-                  >
-                    {style}
-                    <button
-                      type="button"
-                      onClick={() => toggleStyle(style)}
-                      className="hover:text-emerald-950 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
-
-                {selectedLanguages.map((lang) => (
-                  <span
-                    key={lang}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
-                  >
-                    {lang}
-                    <button
-                      type="button"
-                      onClick={() => toggleLanguage(lang)}
-                      className="hover:text-emerald-950 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="text-xs font-bold text-red-600 hover:text-red-700 hover:underline ml-auto cursor-pointer"
-                >
-                  Clear all
-                </button>
-              </div>
-            )}
-
-            {/* Results Count Summary */}
-            <div className="flex items-center justify-between text-xs text-gray-500 px-1">
-              <span>
-                Showing <strong className="text-gray-900">{visibleStories.length}</strong> of{' '}
-                <strong className="text-gray-900">{stories.length}</strong> stories
-              </span>
+          {activeTab === 'entries' && entriesContent ? (
+            <div className="min-w-0 space-y-4">{entriesContent}</div>
+          ) : (
+            <div className="min-w-0 space-y-4">
+              {/* Active Filters Pill Bar */}
               {activeFilterCount > 0 && (
-                <span className="text-emerald-700 font-medium">Filters active</span>
-              )}
-            </div>
+                <div className="bg-white rounded-2xl border border-gray-200/90 p-3 flex flex-wrap items-center gap-2 shadow-2xs">
+                  <span className="text-xs font-bold text-gray-500 mr-1">Active filters:</span>
 
-            {/* Story Cards List or Grid */}
-            {visibleStories.length > 0 ? (
-              viewMode === 'list' ? (
-                <div className="space-y-3.5 sm:space-y-4">
-                  {visibleStories.map((story) => (
-                    <StoryCard key={story.id} story={story} variant="horizontal" />
+                  {destinationFilter && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Destination: {destinationFilter}
+                      <button
+                        type="button"
+                        onClick={() => setDestinationFilter('')}
+                        className="hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {selectedTripType !== 'All' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Type: {selectedTripType}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTripType('All')}
+                        className="hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {selectedDuration !== 'All' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Duration: {selectedDuration}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDuration('All')}
+                        className="hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {selectedStyles.map((style) => (
+                    <span
+                      key={style}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    >
+                      {style}
+                      <button
+                        type="button"
+                        onClick={() => toggleStyle(style)}
+                        className="hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
                   ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5">
-                  {visibleStories.map((story) => (
-                    <StoryCard key={story.id} story={story} />
+
+                  {selectedLanguages.map((lang) => (
+                    <span
+                      key={lang}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    >
+                      {lang}
+                      <button
+                        type="button"
+                        onClick={() => toggleLanguage(lang)}
+                        className="hover:text-emerald-950 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
                   ))}
-                </div>
-              )
-            ) : (
-              <div className="rounded-2xl border border-gray-200/90 bg-white p-12 text-center shadow-xs">
-                <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
-                  <Compass className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-bold text-lg text-gray-900">
-                  {hasActiveFilters ? 'No matching stories found' : 'No stories yet'}
-                </h3>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-sm mx-auto">
-                  {hasActiveFilters
-                    ? 'Try adjusting your destination, duration, or travel style filters to see more results.'
-                    : 'Be the first to share an unforgettable journey with fellow travellers!'}
-                </p>
-                {hasActiveFilters && (
+
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="mt-4 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                    className="text-xs font-bold text-red-600 hover:text-red-700 hover:underline ml-auto cursor-pointer"
                   >
-                    Clear all filters
+                    Clear all
                   </button>
+                </div>
+              )}
+
+              {/* Results Count Summary */}
+              <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+                <span>
+                  Showing <strong className="text-gray-900">{visibleStories.length}</strong> of{' '}
+                  <strong className="text-gray-900">
+                    {activeTab === 'published' ? resolvedPublishedCount : stories.length}
+                  </strong>{' '}
+                  {activeTab === 'published' ? 'published stories' : 'stories'}
+                </span>
+                {activeFilterCount > 0 && (
+                  <span className="text-emerald-700 font-medium">Filters active</span>
                 )}
               </div>
-            )}
-          </div>
+
+              {/* Story Cards List or Grid */}
+              {visibleStories.length > 0 ? (
+                viewMode === 'list' ? (
+                  <div className="space-y-3.5 sm:space-y-4">
+                    {visibleStories.map((story) => (
+                      <StoryCard key={story.id} story={story} variant="horizontal" />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5">
+                    {visibleStories.map((story) => (
+                      <StoryCard key={story.id} story={story} />
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div className="rounded-2xl border border-gray-200/90 bg-white p-12 text-center shadow-xs">
+                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                    <Compass className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-gray-900">
+                    {hasActiveFilters
+                      ? 'No matching stories found'
+                      : activeTab === 'published'
+                      ? 'No published stories yet'
+                      : activeTab === 'mine'
+                      ? 'You have not created any stories yet'
+                      : 'No stories yet'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-sm mx-auto">
+                    {hasActiveFilters
+                      ? 'Try adjusting your destination, duration, or travel style filters to see more results.'
+                      : activeTab === 'published'
+                      ? 'Stories you compose and publish for the TripzoBox community will appear here.'
+                      : 'Be the first to share an unforgettable journey with fellow travellers!'}
+                  </p>
+                  {hasActiveFilters ? (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="mt-4 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                    >
+                      Clear all filters
+                    </button>
+                  ) : (
+                    (activeTab === 'published' || activeTab === 'mine') && (
+                      <button
+                        type="button"
+                        onClick={handleCreateStory}
+                        className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Compose your first story</span>
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ===================================================================== */}
           {/* RIGHT COLUMN: STICKY DESKTOP SIDEBAR (HIDDEN ON MOBILE) */}
           {/* ===================================================================== */}
           <aside className="hidden lg:block space-y-5 lg:sticky lg:top-24">
+            {activeTab === 'entries' && entriesSidebarAction ? entriesSidebarAction : null}
+
             {/* WIDGET 1: SHARE YOUR STORY */}
             <div className="rounded-2xl bg-[#0B543F] p-5 sm:p-6 text-white shadow-xs text-left relative overflow-hidden">
               {/* Paper Plane Icon */}
@@ -896,10 +1020,12 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
             </div>
 
             {/* WIDGET 2: FILTER STORIES */}
-            <div className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-xs text-left space-y-4">
-              <h2 className="font-heading font-bold text-sm text-gray-900">Filter Stories</h2>
-              {renderFilterSections(false)}
-            </div>
+            {activeTab !== 'entries' && (
+              <div className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-xs text-left space-y-4">
+                <h2 className="font-heading font-bold text-sm text-gray-900">Filter Stories</h2>
+                {renderFilterSections(false)}
+              </div>
+            )}
           </aside>
         </div>
       </main>
