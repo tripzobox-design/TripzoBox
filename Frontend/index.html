@@ -102,10 +102,274 @@
         ]
       }
     </script>
+    <!-- Pre-mount Loader Styles (paints immediately before JS bundle loads) -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      .tb-boot-loader {
+        min-height: 100vh;
+        min-height: 100dvh;
+        width: 100%;
+        margin: 0;
+        padding: 1.5rem;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 35%, #ecfdf5 0%, #f8faf9 62%, #ffffff 100%);
+        font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #0d5a46;
+        overflow: hidden;
+        text-align: center;
+      }
+
+      .tb-loader-scene {
+        width: 176px;
+        height: 148px;
+        max-width: 60vw;
+        overflow: visible;
+      }
+
+      .tb-sun-pulse {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: tb-sun-glow 2.6s ease-in-out infinite;
+      }
+
+      .tb-cloud-drift {
+        animation: tb-cloud-float 4.2s ease-in-out infinite;
+      }
+
+      .tb-trail-flow {
+        animation: tb-trail-dash 0.9s linear infinite;
+      }
+
+      .tb-flag-wave {
+        transform-box: fill-box;
+        transform-origin: left center;
+        animation: tb-flag-flutter 1.4s ease-in-out infinite;
+      }
+
+      .tb-hiker-body {
+        animation: tb-climb-bob 0.9s ease-in-out infinite;
+      }
+
+      .tb-leg-front {
+        transform-origin: 70px 63px;
+        animation: tb-stride-front 0.9s ease-in-out infinite;
+      }
+
+      .tb-leg-back {
+        transform-origin: 68px 63px;
+        animation: tb-stride-back 0.9s ease-in-out infinite;
+      }
+
+      .tb-arm-pole {
+        transform-origin: 72px 49px;
+        animation: tb-pole-swing 0.9s ease-in-out infinite;
+      }
+
+      .tb-pack-bob {
+        transform-origin: 62px 54px;
+        animation: tb-pack-bounce 0.9s ease-in-out infinite;
+      }
+
+      .tb-loader-brand {
+        margin-top: 0.75rem;
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.1;
+        color: #087b68;
+      }
+
+      .tb-loader-caption {
+        margin-top: 0.45rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #4b5563;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      .tb-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-left: 2px;
+      }
+
+      .tb-dots span {
+        width: 4px;
+        height: 4px;
+        border-radius: 9999px;
+        background-color: #159b6f;
+        animation: tb-dot-bounce 1.2s ease-in-out infinite;
+      }
+
+      .tb-dots span:nth-child(2) {
+        animation-delay: 0.2s;
+        background-color: #0d5a46;
+      }
+
+      .tb-dots span:nth-child(3) {
+        animation-delay: 0.4s;
+        background-color: #84cc16;
+      }
+
+      @keyframes tb-sun-glow {
+        0%, 100% { transform: scale(1); opacity: 0.95; }
+        50% { transform: scale(1.1); opacity: 1; }
+      }
+
+      @keyframes tb-cloud-float {
+        0%, 100% { transform: translateX(0); }
+        50% { transform: translateX(6px); }
+      }
+
+      @keyframes tb-trail-dash {
+        0% { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: 16; }
+      }
+
+      @keyframes tb-flag-flutter {
+        0%, 100% { transform: skewY(0deg) scaleX(1); }
+        50% { transform: skewY(-6deg) scaleX(0.92); }
+      }
+
+      @keyframes tb-climb-bob {
+        0%, 100% { transform: translate(0px, 0px); }
+        25% { transform: translate(1.5px, -2.5px); }
+        50% { transform: translate(0px, -0.5px); }
+        75% { transform: translate(1.5px, -2.5px); }
+      }
+
+      @keyframes tb-stride-front {
+        0%, 100% { transform: rotate(10deg); }
+        50% { transform: rotate(-16deg); }
+      }
+
+      @keyframes tb-stride-back {
+        0%, 100% { transform: rotate(-14deg); }
+        50% { transform: rotate(12deg); }
+      }
+
+      @keyframes tb-pole-swing {
+        0%, 100% { transform: rotate(-10deg); }
+        50% { transform: rotate(12deg); }
+      }
+
+      @keyframes tb-pack-bounce {
+        0%, 100% { transform: rotate(-2deg); }
+        50% { transform: rotate(2deg); }
+      }
+
+      @keyframes tb-dot-bounce {
+        0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+        40% { transform: translateY(-4px); opacity: 1; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .tb-sun-pulse,
+        .tb-cloud-drift,
+        .tb-trail-flow,
+        .tb-flag-wave,
+        .tb-hiker-body,
+        .tb-leg-front,
+        .tb-leg-back,
+        .tb-arm-pole,
+        .tb-pack-bob,
+        .tb-dots span {
+          animation: none !important;
+        }
+      }
+    </style>
   </head>
   <body class="bg-light-bg text-text font-body antialiased selection:bg-accent selection:text-text">
     <div id="root">
-      <!-- Semantic Static Fallback for Search Crawlers & No-JS Clients -->
+      <div class="tb-boot-loader" role="status" aria-live="polite" aria-label="Loading TripzoBox">
+        <svg class="tb-loader-scene" viewBox="0 0 180 140" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- Backdrop Sky Circle (flush with mountain base at y=122) -->
+          <circle cx="90" cy="68" r="54" fill="#D1FAE5" fill-opacity="0.55" />
+          <circle cx="90" cy="68" r="54" stroke="#A7F3D0" stroke-width="1.5" stroke-dasharray="5 5" />
+
+          <!-- Warm Sun & Drifting Cloud -->
+          <circle class="tb-sun-pulse" cx="150" cy="48" r="8.5" fill="#BEF264" />
+          <g class="tb-cloud-drift" opacity="0.9">
+            <path d="M36 44C36 40.6863 38.6863 38 42 38C43.1753 38 44.2718 38.3378 45.1972 38.9216C46.3924 36.5973 48.8109 35 51.6 35C55.5765 35 58.8 38.2235 58.8 42.2C58.8 42.345 58.7957 42.4891 58.7873 42.632C60.6056 43.1538 61.9333 44.8286 61.9333 46.8143C61.9333 49.2116 59.9899 51.155 57.5926 51.155H41.4C38.4177 51.155 36 48.7373 36 45.755V44Z" fill="#FFFFFF" />
+          </g>
+
+          <!-- Distant Mountain Ridge -->
+          <path d="M22 118L58 64L88 98L114 72L158 118H22Z" fill="#6EE7B7" fill-opacity="0.7" />
+
+          <!-- Primary Hero Mountain -->
+          <path d="M22 122L126 36L160 122H22Z" fill="#0D5A46" />
+          <path d="M126 36L107 52L118 55L126 47L135 57L141 51L126 36Z" fill="#ECFDF5" />
+
+          <!-- Summit Flag -->
+          <line x1="126" y1="36" x2="126" y2="19" stroke="#064E3B" stroke-width="2" stroke-linecap="round" />
+          <path class="tb-flag-wave" d="M126 19L140 23.5L126 28V19Z" fill="#84CC16" />
+
+          <!-- Animated Uphill Trail Path -->
+          <line class="tb-trail-flow" x1="25" y1="121" x2="122" y2="40" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 4" />
+
+          <!-- Animated Hiker with Backpack Climbing the Mountain -->
+          <g class="tb-hiker-body">
+            <!-- Back Leg -->
+            <g class="tb-leg-back">
+              <path d="M68 63L63 74L59 83" stroke="#064E3B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M57 83H63" stroke="#84CC16" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+
+            <!-- Hiking Backpack (with top sleeping-roll highlight & strap) -->
+            <g class="tb-pack-bob">
+              <rect x="53" y="45" width="12" height="17" rx="3.5" fill="#159B6F" stroke="#064E3B" stroke-width="1.8" />
+              <rect x="53" y="43" width="12" height="5" rx="2.2" fill="#84CC16" stroke="#064E3B" stroke-width="1.5" />
+              <line x1="62" y1="48" x2="68" y2="57" stroke="#BEF264" stroke-width="1.6" stroke-linecap="round" />
+            </g>
+
+            <!-- Front Leg -->
+            <g class="tb-leg-front">
+              <path d="M71 63L78 70L79 79" stroke="#064E3B" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M77 79H83" stroke="#84CC16" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+
+            <!-- Torso -->
+            <path d="M66 63L69 47C69.4 45 72.5 45 73.2 47.2L72.5 63H66Z" fill="#064E3B" />
+
+            <!-- Head & Explorer Cap -->
+            <circle cx="72.5" cy="39.5" r="4.6" fill="#064E3B" />
+            <path d="M70 36C72 34.5 76 35 78.5 37.5L74 37.5Z" fill="#159B6F" />
+
+            <!-- Front Arm + Trekking Pole -->
+            <g class="tb-arm-pole">
+              <path d="M72 49L79 54L84 52" stroke="#064E3B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="84" y1="49" x2="87" y2="71" stroke="#064E3B" stroke-width="1.8" stroke-linecap="round" />
+              <line x1="85.2" y1="67" x2="88.2" y2="66.5" stroke="#84CC16" stroke-width="1.5" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- Mountain Foreground Base Grounding Line -->
+          <path d="M18 122H164" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round" opacity="0.2" />
+        </svg>
+
+        <div class="tb-loader-brand">
+          Tripzo<span style="color:#159b6f">b</span>o<span style="color:#84cc16">x</span>
+        </div>
+        <div class="tb-loader-caption">
+          <span>Preparing your journey</span>
+          <span class="tb-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </div>
+      </div>
+    </div>
+    <noscript>
+      <!-- Semantic Fallback for No-JS Clients & Static Crawlers -->
       <header style="padding: 1rem 2rem; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center;">
         <a href="/" style="font-weight: 800; font-size: 1.5rem; color: #0D5A46; text-decoration: none;">TripzoBox</a>
         <nav aria-label="Main Navigation">
@@ -123,42 +387,13 @@
         <p style="font-size: 1.125rem; color: #4b5563; line-height: 1.6; max-width: 800px; margin-bottom: 2rem;">
           Discover destinations, explore group trips, connect with fellow travellers, share travel experiences and manage important travel documents securely with TripzoBox.
         </p>
-        <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
-          <article style="border: 1px solid #e5e7eb; padding: 1.5rem; border-radius: 1rem;">
-            <h2 style="font-size: 1.25rem; font-weight: 700; color: #0D5A46; margin-bottom: 0.5rem;">
-              <a href="/explore" style="color: inherit; text-decoration: none;">Explore Destinations</a>
-            </h2>
-            <p style="color: #6b7280; font-size: 0.95rem; line-height: 1.5;">
-              Discover serene hill stations, coastal retreats, cultural heritage landmarks, and curated itineraries with practical budget estimates.
-            </p>
-          </article>
-          <article style="border: 1px solid #e5e7eb; padding: 1.5rem; border-radius: 1rem;">
-            <h2 style="font-size: 1.25rem; font-weight: 700; color: #0D5A46; margin-bottom: 0.5rem;">
-              <a href="/trips" style="color: inherit; text-decoration: none;">Find Trips &amp; Companions</a>
-            </h2>
-            <p style="color: #6b7280; font-size: 0.95rem; line-height: 1.5;">
-              Connect with verified travel companions, join upcoming group trips led by verified leaders, and travel with peace of mind.
-            </p>
-          </article>
-          <article style="border: 1px solid #e5e7eb; padding: 1.5rem; border-radius: 1rem;">
-            <h2 style="font-size: 1.25rem; font-weight: 700; color: #0D5A46; margin-bottom: 0.5rem;">
-              <a href="/safety" style="color: inherit; text-decoration: none;">Verified Trust &amp; Safety</a>
-            </h2>
-            <p style="color: #6b7280; font-size: 0.95rem; line-height: 1.5;">
-              Verified identity badges, emergency contacts, offline Travel Vault document protection, and community guidelines for safe travel.
-            </p>
-          </article>
-        </section>
-      </main>
-      <footer style="margin-top: 4rem; padding: 2rem; border-top: 1px solid #e5e7eb; text-align: center; color: #6b7280; font-size: 0.875rem;">
-        <p>&copy; 2026 TripzoBox. Explore The World Without Limits. All rights reserved.</p>
-        <p style="margin-top: 0.5rem;">
+        <p style="margin-top: 1.5rem;">
           <a href="/terms" style="color: #0D5A46; margin-right: 1rem;">Terms of Service</a>
           <a href="/privacy" style="color: #0D5A46; margin-right: 1rem;">Privacy Policy</a>
           <a href="/contact" style="color: #0D5A46;">Contact Support</a>
         </p>
-      </footer>
-    </div>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
