@@ -27,6 +27,7 @@ import {
 import { adminApi } from '../../lib/adminApi';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import { Avatar } from '../../components/ui/Avatar';
 
 interface OverrideModalConfig {
   isOpen: boolean;
@@ -311,10 +312,11 @@ export const AdminJoinRequestsPage: React.FC = () => {
                       {/* Applicant */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
-                          <img
+                          <Avatar
                             src={applicantAvatar}
-                            alt=""
-                            className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-slate-200"
+                            name={applicantName || 'U'}
+                            size="sm"
+                            className="w-8 h-8 shrink-0 ring-1 ring-slate-200"
                           />
                           <div>
                             {applicantId ? (
@@ -666,14 +668,14 @@ export const AdminJoinRequestsPage: React.FC = () => {
             <div className="mt-4 space-y-5 text-xs">
               {/* Applicant Profile Header */}
               <div className="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                <img
+                <Avatar
                   src={
                     selectedRequestDetails.userAvatar ||
-                    selectedRequestDetails.user?.avatarUrl ||
-                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&q=80'
+                    selectedRequestDetails.user?.avatarUrl
                   }
-                  alt=""
-                  className="w-12 h-12 rounded-full object-cover ring-2 ring-emerald-500/20"
+                  name={selectedRequestDetails.userName || selectedRequestDetails.user?.name || 'U'}
+                  size="md"
+                  className="w-12 h-12 ring-2 ring-emerald-500/20 shrink-0"
                 />
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">

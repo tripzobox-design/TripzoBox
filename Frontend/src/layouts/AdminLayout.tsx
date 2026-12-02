@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { safeStorage } from '../lib/storage';
+import { Avatar } from '../components/ui/Avatar';
 import {
   LayoutDashboard,
   Users,
@@ -205,11 +206,7 @@ export const AdminLayout: React.FC = () => {
               title="TripzoBox Administration"
             >
               <div className="relative shrink-0 flex items-center justify-center p-1 rounded-xl bg-white/10 hover:bg-white/15 transition-all shadow-xs border border-white/10">
-                <img
-                  src="/logo-icon.png"
-                  alt="TripzoBox Logo"
-                  className="w-8 h-8 object-contain transition-transform duration-200 group-hover:scale-105 drop-shadow-sm"
-                />
+                <Logo variant="icon" size="sm" />
               </div>
 
               {!isCollapsed && (
@@ -370,10 +367,11 @@ export const AdminLayout: React.FC = () => {
                   onClick={() => setProfileDropdownOpen((prev) => !prev)}
                   className="flex items-center gap-3 p-1.5 sm:px-3 sm:py-1.5 rounded-xl hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
                 >
-                  <img
-                    src={admin.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'}
-                    alt={admin.name}
-                    className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-500/20"
+                  <Avatar
+                    src={admin.avatarUrl}
+                    name={admin.name || 'Admin'}
+                    size="sm"
+                    className="w-8 h-8 ring-2 ring-emerald-500/20 shrink-0"
                   />
                   <div className="hidden sm:block text-left">
                     <p className="text-xs font-bold text-slate-800 leading-tight truncate max-w-[120px]">

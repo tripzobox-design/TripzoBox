@@ -14,6 +14,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { VaultDocument } from '../../types';
+import { SafeImage } from '../common/SafeImage';
 
 export interface DocumentRowProps {
   document: VaultDocument;
@@ -61,15 +62,12 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
       <div className="flex items-center gap-3.5 min-w-0 flex-1">
         {/* Document Thumbnail / Icon */}
         <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border border-gray-200/80 shrink-0 flex items-center justify-center">
-          {document.thumbnailUrl ? (
-            <img
-              src={document.thumbnailUrl}
-              alt={document.name}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            getDocTypeIcon(document.type)
-          )}
+          <SafeImage
+            src={document.thumbnailUrl}
+            alt={document.name}
+            className="w-full h-full object-cover"
+            fallback={getDocTypeIcon(document.type)}
+          />
         </div>
 
         {/* Title & Metadata */}

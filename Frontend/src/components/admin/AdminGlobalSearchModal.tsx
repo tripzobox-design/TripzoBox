@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, User as UserIcon, Compass, AlertOctagon, ArrowRight, X, Loader2 } from 'lucide-react';
 import { adminApi } from '../../lib/adminApi';
+import { Avatar } from '../ui/Avatar';
 
 interface AdminGlobalSearchModalProps {
   isOpen: boolean;
@@ -120,10 +121,11 @@ export const AdminGlobalSearchModal: React.FC<AdminGlobalSearchModalProps> = ({ 
                     className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 cursor-pointer transition group"
                   >
                     <div className="flex items-center gap-3">
-                      <img
-                        src={u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
-                        alt=""
-                        className="w-8 h-8 rounded-full object-cover"
+                      <Avatar
+                        src={u.avatarUrl}
+                        name={u.name || u.username || 'U'}
+                        size="sm"
+                        className="w-8 h-8 shrink-0"
                       />
                       <div>
                         <p className="text-sm font-semibold text-slate-800 group-hover:text-emerald-700">

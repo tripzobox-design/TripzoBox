@@ -28,6 +28,7 @@ import { User } from '../../types';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import { Avatar } from '../../components/ui/Avatar';
 
 const ADMIN_STAFF_ROLES = ['superadmin', 'admin', 'moderator', 'support', 'content_manager'];
 const isTraveller = (u: User) => !ADMIN_STAFF_ROLES.includes(u.role || '');
@@ -284,10 +285,11 @@ export const AdminUsersPage: React.FC = () => {
                       {/* User Info */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'}
-                            alt=""
-                            className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-slate-200"
+                          <Avatar
+                            src={u.avatarUrl}
+                            name={u.name || u.username || 'U'}
+                            size="md"
+                            className="w-10 h-10 shrink-0 ring-1 ring-slate-200"
                           />
                           <div>
                             <Link

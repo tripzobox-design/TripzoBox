@@ -19,6 +19,8 @@ import { UserBlock } from '../models/UserBlock.js';
 import { IdentityVerification } from '../models/IdentityVerification.js';
 import { Destination } from '../models/Destination.js';
 import { Story } from '../models/Story.js';
+import { MediaAsset } from '../models/MediaAsset.js';
+import { resolvePublicUploadUrl } from '../middleware/upload.js';
 import { generateToken } from '../utils/token.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
@@ -3224,16 +3226,45 @@ export const getMediaFiles = async (
 ): Promise<void> => {
   try {
     const uploadDir = config.uploadDir || path.join(process.cwd(), 'uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const byFilename = new Map<
+      string,
+      { filename: string; url: string; size: number; mimeType: string; createdAt: Date }
+    >();
+
+    // 1. Load persistent MongoDB assets (excluding private Travel Vault documents)
+    const [dbAssets, vaultAssets] = await Promise.all([
+      MediaAsset.find({ source: { $ne: 'vault' } })
+        .select('filename mimetype size createdAt')
+        .sort({ createdAt: -1 }),
+      MediaAsset.find({ source: 'vault' }).select('filename'),
+    ]);
+    const vaultFilenames = new Set(vaultAssets.map((v) => v.filename));
+
+    for (const asset of dbAssets) {
+      byFilename.set(asset.filename, {
+        filename: asset.filename,
+        url: resolvePublicUploadUrl(req, asset.filename),
+        size: asset.size,
+        mimeType: asset.mimetype,
+        createdAt: asset.createdAt,
+      });
     }
 
-    const files = fs.readdirSync(uploadDir);
-    const mediaFiles = files
-      .filter((file) => file !== '.gitkeep' && !file.startsWith('.'))
-      .map((filename) => {
+    // 2. Merge any legacy/local disk files not already indexed in MediaAsset
+    if (fs.existsSync(uploadDir)) {
+      const files = fs.readdirSync(uploadDir);
+      for (const filename of files) {
+        if (
+          filename === '.gitkeep' ||
+          filename.startsWith('.') ||
+          byFilename.has(filename) ||
+          vaultFilenames.has(filename)
+        ) {
+          continue;
+        }
         const filePath = path.join(uploadDir, filename);
         const stats = fs.statSync(filePath);
+        if (!stats.isFile()) continue;
         const ext = path.extname(filename).toLowerCase();
         let mimeType = 'application/octet-stream';
         if (['.jpg', '.jpeg'].includes(ext)) mimeType = 'image/jpeg';
@@ -3242,19 +3273,19 @@ export const getMediaFiles = async (
         else if (ext === '.gif') mimeType = 'image/gif';
         else if (ext === '.pdf') mimeType = 'application/pdf';
 
-        const host = req.get('host') || 'localhost:5000';
-        const protocol = req.protocol;
-        const url = `${protocol}://${host}/uploads/${filename}`;
-
-        return {
+        byFilename.set(filename, {
           filename,
-          url,
+          url: resolvePublicUploadUrl(req, filename),
           size: stats.size,
           mimeType,
           createdAt: stats.birthtime || stats.mtime,
-        };
-      })
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        });
+      }
+    }
+
+    const mediaFiles = Array.from(byFilename.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 
     sendSuccess(res, { files: mediaFiles, total: mediaFiles.length });
   } catch (error) {
@@ -3277,8 +3308,18 @@ export const deleteMediaFile = async (
     const uploadDir = config.uploadDir || path.join(process.cwd(), 'uploads');
     const filePath = path.join(uploadDir, filename);
 
+    let deleted = false;
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
+      deleted = true;
+    }
+
+    const dbDeleted = await MediaAsset.deleteOne({ filename });
+    if (dbDeleted.deletedCount > 0) {
+      deleted = true;
+    }
+
+    if (deleted) {
       await logAdminAction(req.user!, 'MEDIA_DELETE', 'media', {
         details: `Deleted uploaded media asset: ${filename}`,
       });

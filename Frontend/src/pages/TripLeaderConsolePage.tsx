@@ -28,6 +28,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { tripsApi } from '../lib/api';
 import { VerificationBadges } from '../components/safety/VerificationBadges';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
 import { ReportModal } from '../components/safety/ReportModal';
 
 export const TripLeaderConsolePage: React.FC = () => {
@@ -288,10 +290,16 @@ export const TripLeaderConsolePage: React.FC = () => {
       <div className="bg-white rounded-2xl border border-gray-200/90 p-4 sm:p-5 shadow-xs mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-4 w-full sm:w-auto">
           {trip.coverImageUrl ? (
-            <img
+            <SafeImage
               src={trip.coverImageUrl}
               alt={trip.name}
+              containerClassName="w-16 h-16 sm:w-20 sm:h-20 rounded-xl shrink-0 border border-gray-100"
               className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 border border-gray-100"
+              fallback={
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-emerald-50 text-primary flex items-center justify-center shrink-0 border border-emerald-100 font-bold text-xl">
+                  {(trip.name || 'T').charAt(0)}
+                </div>
+              }
             />
           ) : (
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-emerald-50 text-primary flex items-center justify-center shrink-0 border border-emerald-100 font-bold text-xl">
@@ -426,17 +434,12 @@ export const TripLeaderConsolePage: React.FC = () => {
                     {realActivities.map((act) => (
                       <div key={act.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          {act.avatarUrl ? (
-                            <img
-                              src={act.avatarUrl}
-                              alt={act.name}
-                              className="w-9 h-9 rounded-full object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-full bg-emerald-100 text-primary font-bold text-xs flex items-center justify-center shrink-0">
-                              {(act.name || 'U').charAt(0)}
-                            </div>
-                          )}
+                          <Avatar
+                            src={act.avatarUrl}
+                            name={act.name || 'U'}
+                            size="sm"
+                            className="w-9 h-9 shrink-0"
+                          />
                           <div className="min-w-0">
                             <p className="text-xs sm:text-sm text-gray-800">
                               <span className="font-semibold text-gray-900">{act.name}</span>{' '}
@@ -547,17 +550,12 @@ export const TripLeaderConsolePage: React.FC = () => {
                     className="bg-white rounded-2xl border border-gray-200/90 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row items-start justify-between gap-4"
                   >
                     <div className="flex items-start gap-4 flex-1">
-                      {req.avatarUrl ? (
-                        <img
-                          src={req.avatarUrl}
-                          alt={req.name}
-                          className="w-12 h-12 rounded-full object-cover shrink-0 border border-gray-100"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-emerald-100 text-primary font-bold text-sm flex items-center justify-center shrink-0">
-                          {(req.name || 'U').charAt(0)}
-                        </div>
-                      )}
+                      <Avatar
+                        src={req.avatarUrl}
+                        name={req.name || 'U'}
+                        size="md"
+                        className="w-12 h-12 shrink-0 border border-gray-100"
+                      />
                       <div className="space-y-1.5 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-heading font-bold text-sm sm:text-base text-gray-900">
@@ -676,17 +674,12 @@ export const TripLeaderConsolePage: React.FC = () => {
                     className="p-4 rounded-xl bg-gray-50/70 border border-gray-200 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      {member.avatarUrl ? (
-                        <img
-                          src={member.avatarUrl}
-                          alt={member.name}
-                          className="w-10 h-10 rounded-full object-cover shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 text-primary font-bold text-sm flex items-center justify-center shrink-0">
-                          {(member.name || 'U').charAt(0)}
-                        </div>
-                      )}
+                      <Avatar
+                        src={member.avatarUrl}
+                        name={member.name || 'U'}
+                        size="sm"
+                        className="w-10 h-10 shrink-0"
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h5 className="font-bold text-xs sm:text-sm text-gray-900 truncate">

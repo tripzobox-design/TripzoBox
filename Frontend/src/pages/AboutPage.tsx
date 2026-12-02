@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useDestinations } from '../context/DestinationsContext';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
 
 const corePillars = [
   {
@@ -129,10 +130,12 @@ export const AboutPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative rounded-2xl overflow-hidden min-h-[220px] sm:min-h-[260px] md:h-full lg:min-h-[340px]">
-          <img
+        <div className="relative rounded-2xl overflow-hidden min-h-[220px] sm:min-h-[260px] md:h-full lg:min-h-[340px] bg-emerald-950">
+          <SafeImage
             src="https://images.unsplash.com/photo-1539635278303-d4002c07eae3?auto=format&fit=crop&w=1000&q=85"
             alt="Travellers exploring mountain scenic route together"
+            loading="eager"
+            containerClassName="absolute inset-0 h-full w-full"
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />

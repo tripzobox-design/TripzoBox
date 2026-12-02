@@ -13,6 +13,7 @@ import { adminApi } from '../../lib/adminApi';
 import { MediaFileItem } from '../../types/admin';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 
 export const AdminMediaPage: React.FC = () => {
   const [files, setFiles] = useState<MediaFileItem[]>([]);
@@ -146,10 +147,17 @@ export const AdminMediaPage: React.FC = () => {
               className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-subtle hover:shadow-card transition flex flex-col group"
             >
               <div className="relative aspect-square w-full bg-slate-950 flex items-center justify-center overflow-hidden">
-                <img
+                <SafeImage
                   src={file.url}
                   alt={file.filename}
+                  containerClassName="w-full h-full"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  fallback={
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-slate-900 text-slate-400">
+                      <FileText className="w-6 h-6" />
+                      <span className="text-[10px] px-2 truncate max-w-full">{file.filename}</span>
+                    </div>
+                  }
                 />
                 <button
                   type="button"

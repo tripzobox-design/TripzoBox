@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { heroSlideReviews, allCommunityReviews, TravelerReview } from '../../data/mockReviews';
 import { Button } from '../ui/Button';
+import { Avatar } from '../ui/Avatar';
 
 interface HeroReviewShowcaseProps {
   currentSlide: number;
@@ -132,10 +133,11 @@ export const HeroReviewShowcase: React.FC<HeroReviewShowcaseProps> = ({
                   title={`View ${slideRev.user.name}'s review of ${slideRev.destination}`}
                 >
                   <div className="relative w-6 h-6 rounded-full overflow-hidden shrink-0 border border-white/30">
-                    <img
+                    <Avatar
                       src={slideRev.user.avatarUrl}
-                      alt={slideRev.user.name}
-                      className="w-full h-full object-cover"
+                      name={slideRev.user.name}
+                      size="sm"
+                      className="w-full h-full"
                     />
                     {isActive && (
                       <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-black" />
@@ -165,10 +167,11 @@ export const HeroReviewShowcase: React.FC<HeroReviewShowcaseProps> = ({
             <div className="flex items-center gap-3">
               <div className="relative">
                 <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-accent/80 p-0.5 bg-black/40 shadow-lg">
-                  <img
+                  <Avatar
                     src={activeReview.user.avatarUrl}
-                    alt={activeReview.user.name}
-                    className="w-full h-full object-cover rounded-full"
+                    name={activeReview.user.name}
+                    size="md"
+                    className="w-full h-full rounded-full"
                   />
                 </div>
                 <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-0.5 border-2 border-black text-white" title="Identity Verified">
@@ -403,10 +406,11 @@ export const HeroReviewShowcase: React.FC<HeroReviewShowcaseProps> = ({
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <img
+                          <Avatar
                             src={rev.user.avatarUrl}
-                            alt={rev.user.name}
-                            className="w-10 h-10 rounded-full object-cover ring-2 ring-accent/50"
+                            name={rev.user.name}
+                            size="md"
+                            className="w-10 h-10 ring-2 ring-accent/50 shrink-0"
                           />
                           <div>
                             <div className="flex items-center gap-2">

@@ -19,6 +19,8 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { StoryCard } from '../components/feature/StoryCard';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
 
 export const DestinationDetailPage: React.FC = () => {
   const { destinationSlug } = useParams<{ destinationSlug: string }>();
@@ -97,9 +99,10 @@ export const DestinationDetailPage: React.FC = () => {
       {/* Main Hero & Visual Showcase */}
       <div className="space-y-3">
         <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[280px] max-h-[460px] w-full bg-text shadow-float">
-          <img
+          <SafeImage
             src={currentHeroImage}
             alt={destination.name}
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover transition-all duration-500"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
@@ -137,13 +140,12 @@ export const DestinationDetailPage: React.FC = () => {
 
             {destination.createdBy && (
               <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 shrink-0">
-                <div className="w-8 h-8 rounded-full bg-primary/80 text-white flex items-center justify-center font-bold text-xs uppercase overflow-hidden">
-                  {destination.createdBy.avatarUrl ? (
-                    <img src={destination.createdBy.avatarUrl} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    destination.createdBy.name.charAt(0)
-                  )}
-                </div>
+                <Avatar
+                  src={destination.createdBy.avatarUrl}
+                  name={destination.createdBy.name}
+                  size="sm"
+                  className="w-8 h-8"
+                />
                 <div className="text-left text-xs">
                   <span className="text-gray-300 block text-[10px]">Created & Shared by</span>
                   <span className="font-semibold text-white">{destination.createdBy.name}</span>
@@ -171,7 +173,12 @@ export const DestinationDetailPage: React.FC = () => {
                     isSelected ? 'border-primary ring-2 ring-primary/20 scale-105' : 'border-border/80 opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <img src={img} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                  <SafeImage
+                    src={img}
+                    alt={`Photo ${i + 1}`}
+                    containerClassName="w-full h-full"
+                    className="w-full h-full object-cover"
+                  />
                 </button>
               );
             })}

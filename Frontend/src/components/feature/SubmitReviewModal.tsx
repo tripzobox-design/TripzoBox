@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { safetyApi } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import { Avatar } from '../ui/Avatar';
 
 export interface CompanionItem {
   tripId: string;
@@ -261,13 +262,11 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={
-                            comp.companionAvatar ||
-                            `https://api.dicebear.com/7.x/avataaars/svg?seed=${comp.companionName}`
-                          }
-                          alt=""
-                          className="w-7 h-7 rounded-full object-cover"
+                        <Avatar
+                          src={comp.companionAvatar}
+                          name={comp.companionName}
+                          size="sm"
+                          className="w-7 h-7 shrink-0"
                         />
                         <div>
                           <p className="font-bold text-gray-900">{comp.companionName}</p>
@@ -289,13 +288,11 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
             ) : selectedCompanion ? (
               <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={
-                      selectedCompanion.companionAvatar ||
-                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedCompanion.companionName}`
-                    }
-                    alt=""
-                    className="w-11 h-11 rounded-full object-cover border-2 border-emerald-300 shrink-0"
+                  <Avatar
+                    src={selectedCompanion.companionAvatar}
+                    name={selectedCompanion.companionName}
+                    size="md"
+                    className="w-11 h-11 border-2 border-emerald-300 shrink-0"
                   />
                   <div>
                     <h4 className="font-bold text-sm text-gray-900">

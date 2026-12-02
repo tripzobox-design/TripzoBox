@@ -20,6 +20,7 @@ import { adminApi } from '../../lib/adminApi';
 import { IdentityVerificationItem } from '../../types/admin';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminTrustSafetyPage: React.FC = () => {
   const [verifications, setVerifications] = useState<IdentityVerificationItem[]>([]);
@@ -157,10 +158,11 @@ export const AdminTrustSafetyPage: React.FC = () => {
                   <tr key={v.id} className="hover:bg-slate-50/60 transition">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={v.user?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&q=80'}
-                          alt=""
-                          className="w-9 h-9 rounded-full object-cover shrink-0"
+                        <Avatar
+                          src={v.user?.avatarUrl}
+                          name={v.user?.name || v.userId || 'U'}
+                          size="sm"
+                          className="w-9 h-9 shrink-0"
                         />
                         <div>
                           <Link to={`/admin/users/${v.userId}`} className="font-bold text-slate-900 hover:text-emerald-700">

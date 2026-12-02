@@ -25,6 +25,7 @@ import { AdminDashboardData } from '../../types/admin';
 import { AdminStatCard } from '../../components/admin/AdminStatCard';
 import { AdminTrendChart } from '../../components/admin/AdminTrendChart';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminDashboardPage: React.FC = () => {
   const [data, setData] = useState<AdminDashboardData | null>(null);
@@ -309,10 +310,11 @@ export const AdminDashboardPage: React.FC = () => {
               {data.recentUsers.map((u) => (
                 <div key={u.id} className="py-3 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <img
-                      src={u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
-                      alt=""
-                      className="w-9 h-9 rounded-full object-cover"
+                    <Avatar
+                      src={u.avatarUrl}
+                      name={u.name || u.username || 'U'}
+                      size="sm"
+                      className="w-9 h-9 shrink-0"
                     />
                     <div>
                       <Link to={`/admin/users/${u.id}`} className="text-xs font-bold text-slate-900 hover:text-emerald-600">

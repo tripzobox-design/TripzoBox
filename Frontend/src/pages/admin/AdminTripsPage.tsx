@@ -24,6 +24,8 @@ import { adminApi } from '../../lib/adminApi';
 import { Trip } from '../../types';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminTripsPage: React.FC = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -181,9 +183,10 @@ export const AdminTripsPage: React.FC = () => {
                     {/* Trip Info */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <img
+                        <SafeImage
                           src={t.coverImageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
-                          alt=""
+                          alt={t.name}
+                          containerClassName="w-12 h-12 rounded-2xl shrink-0"
                           className="w-12 h-12 rounded-2xl object-cover shrink-0 ring-1 ring-slate-200"
                         />
                         <div>
@@ -202,10 +205,11 @@ export const AdminTripsPage: React.FC = () => {
                     {/* Leader */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <img
-                          src={t.leader?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&q=80'}
-                          alt=""
-                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        <Avatar
+                          src={t.leader?.avatarUrl}
+                          name={t.leader?.name || 'L'}
+                          size="xs"
+                          className="w-7 h-7 shrink-0"
                         />
                         <div>
                           <p className="text-xs font-bold text-slate-800">{t.leader?.name}</p>

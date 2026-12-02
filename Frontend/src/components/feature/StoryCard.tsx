@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Story } from '../../types';
 import { Avatar } from '../ui/Avatar';
+import { SafeImage } from '../common/SafeImage';
 
 export interface StoryCardProps {
   story: Story;
@@ -75,10 +76,12 @@ export const StoryCard: React.FC<StoryCardProps> = ({
       >
         <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-emerald-50 flex items-center justify-center text-emerald-700">
           {story.coverImageUrl ? (
-            <img
+            <SafeImage
               src={story.coverImageUrl}
               alt={story.title}
+              containerClassName="w-full h-full"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+              fallback={<Camera className="w-5 h-5 text-emerald-700/70" />}
             />
           ) : (
             <Camera className="w-5 h-5" />
@@ -109,11 +112,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           {/* Landscape Thumbnail (Matching Diary Screen) */}
           <div className="relative w-20 min-[380px]:w-28 h-20 sm:w-36 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-emerald-50 border border-border shadow-xs flex items-center justify-center text-emerald-700">
             {story.coverImageUrl ? (
-              <img
+              <SafeImage
                 src={story.coverImageUrl}
                 alt={story.title}
+                containerClassName="w-full h-full"
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
+                fallback={<Camera className="w-6 h-6 text-emerald-700/70" />}
               />
             ) : (
               <Camera className="w-6 h-6 text-emerald-700/70" />
@@ -210,10 +215,12 @@ export const StoryCard: React.FC<StoryCardProps> = ({
       {/* Top Image Container */}
       <div className="relative w-full h-32 sm:h-48 md:h-52 overflow-hidden bg-emerald-50 flex items-center justify-center text-emerald-700">
         {story.coverImageUrl ? (
-          <img
+          <SafeImage
             src={story.coverImageUrl}
             alt={story.title}
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            fallback={<Camera className="w-8 h-8 text-emerald-700/70" />}
           />
         ) : (
           <Camera className="w-8 h-8 text-emerald-700/70" />

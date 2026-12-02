@@ -1,5 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { Camera, UploadCloud, X, FileText } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, Loader2, X } from 'lucide-react';
+import { uploadMediaFile, resolveImageUrl } from '../../lib/media';
+import { SafeImage } from '../common/SafeImage';
 
 export interface DropzoneProps {
   label?: string;
@@ -22,19 +24,29 @@ export const Dropzone: React.FC<DropzoneProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [previews, setPreviews] = useState<string[]>(previewUrls);
 
-  const handleFiles = (files: FileList | null) => {
+  useEffect(() => {
+    setPreviews(previewUrls);
+  }, [previewUrls]);
+
+  const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const urls: string[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const objectUrl = URL.createObjectURL(file);
-      urls.push(objectUrl);
+    setIsUploading(true);
+    try {
+      const uploaded = await Promise.all(
+        Array.from(files).map((file) => uploadMediaFile(file))
+      );
+      const validUrls = uploaded.filter(Boolean);
+      if (validUrls.length > 0) {
+        const updated = multiple ? [...previews, ...validUrls] : validUrls;
+        setPreviews(updated);
+        onFilesSelected(updated);
+      }
+    } finally {
+      setIsUploading(false);
     }
-    const updated = multiple ? [...previews, ...urls] : urls;
-    setPreviews(updated);
-    onFilesSelected(updated);
   };
 
   const handleRemove = (index: number) => {
@@ -54,9 +66,9 @@ export const Dropzone: React.FC<DropzoneProps> = ({
         onDrop={(e) => {
           e.preventDefault();
           setIsDragOver(false);
-          handleFiles(e.dataTransfer.files);
+          void handleFiles(e.dataTransfer.files);
         }}
-        onClick={() => fileInputRef.current?.click()}
+        onClick={() => !isUploading && fileInputRef.current?.click()}
         className={`w-full flex flex-col items-center justify-center p-8 rounded-2xl border-2 border-dashed cursor-pointer transition-all duration-200 text-center select-none
           ${
             isDragOver
@@ -70,12 +82,17 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           accept={accept}
           multiple={multiple}
           className="hidden"
-          onChange={(e) => handleFiles(e.target.files)}
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
         />
         <div className="w-12 h-12 rounded-full bg-accent/30 text-primary flex items-center justify-center mb-3">
-          <Camera className="w-6 h-6" />
+          {isUploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <Camera className="w-6 h-6" />}
         </div>
-        <p className="text-sm font-semibold text-text">{label}</p>
+        <p className="text-sm font-semibold text-text">
+          {isUploading ? 'Uploading photos...' : label}
+        </p>
         <p className="text-xs text-text-muted mt-1">{subtext}</p>
       </div>
 
@@ -84,10 +101,10 @@ export const Dropzone: React.FC<DropzoneProps> = ({
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mt-1">
           {previews.map((url, idx) => (
             <div
-              key={idx}
+              key={`${resolveImageUrl(url)}-${idx}`}
               className="relative aspect-video sm:aspect-square rounded-xl overflow-hidden border border-border group bg-gray-50"
             >
-              <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+              <SafeImage src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
               <button
                 type="button"
                 onClick={(e) => {

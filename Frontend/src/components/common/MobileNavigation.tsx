@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Drawer } from '../ui/Drawer';
+import { Avatar } from '../ui/Avatar';
 
 const discovery = [
   { label: 'Home', path: '/', icon: Home },
@@ -96,17 +97,12 @@ export const MobileNavigation: React.FC<{ isOpen: boolean; onClose: () => void }
               onClick={onClose}
               className="flex flex-1 min-w-0 items-center gap-2 rounded-xl bg-light-bg p-2 hover:bg-emerald-50"
             >
-              {user.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  className="w-9 h-9 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {(user.name || 'T').charAt(0).toUpperCase()}
-                </div>
-              )}
+              <Avatar
+                src={user.avatarUrl}
+                name={user.name || 'T'}
+                size="sm"
+                className="w-9 h-9 shrink-0"
+              />
               <span className="min-w-0">
                 <span className="block text-sm font-bold text-text truncate">{user.name || 'Traveler'}</span>
                 <span className="block text-[10px] text-text-muted">View profile</span>

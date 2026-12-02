@@ -17,6 +17,7 @@ import {
 import { adminApi } from '../../lib/adminApi';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 
 export const AdminDiaryPage: React.FC = () => {
   const [entries, setEntries] = useState<any[]>([]);
@@ -136,7 +137,12 @@ export const AdminDiaryPage: React.FC = () => {
                 {/* Media Preview */}
                 {entry.photos && entry.photos.length > 0 ? (
                   <div className="relative h-44 w-full bg-slate-900">
-                    <img src={entry.photos[0]} alt="" className="w-full h-full object-cover" />
+                    <SafeImage
+                      src={entry.photos[0]}
+                      alt={entry.place || 'Diary entry photo'}
+                      containerClassName="w-full h-full"
+                      className="w-full h-full object-cover"
+                    />
                     <span
                       className={`absolute top-3 right-3 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full backdrop-blur-md ${
                         entry.isPublic ? 'bg-emerald-500/90 text-white' : 'bg-slate-900/90 text-slate-200'

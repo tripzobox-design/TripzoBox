@@ -50,11 +50,7 @@ export const AdminLoginPage: React.FC = () => {
         {/* Brand Logo Header */}
         <div className="inline-flex items-center justify-center gap-2 mb-4">
           <div className="w-14 h-14 rounded-2xl bg-white/10 p-2 border border-white/15 flex items-center justify-center shadow-lg shadow-emerald-500/20 backdrop-blur-md">
-            <img
-              src="/logo-icon.png"
-              alt="TripzoBox Logo"
-              className="w-full h-full object-contain drop-shadow-md"
-            />
+            <Logo variant="icon" size="md" />
           </div>
         </div>
 

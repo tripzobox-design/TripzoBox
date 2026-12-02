@@ -4,21 +4,14 @@ import { Download, FileText, Globe, Upload, WifiOff } from 'lucide-react';
 import { VaultDocument } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useVault } from '../../context/VaultContext';
-import { getBackendOrigin } from '../../lib/api';
+import { resolveImageUrl } from '../../lib/media';
 import { loadVaultFile, validateVaultFile } from '../../lib/vaultFiles';
+import { SafeImage } from '../common/SafeImage';
 import { Button } from '../ui/Button';
 
 const resolveOnlineFileUrl = (rawUrl?: string): string | null => {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('/uploads/')) {
-    return `${getBackendOrigin()}${trimmed}`;
-  }
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
-    return trimmed;
-  }
-  return null;
+  const resolved = resolveImageUrl(rawUrl);
+  return resolved || null;
 };
 
 const inferMimeFromDoc = (doc: VaultDocument, url: string): string => {
@@ -208,10 +201,17 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
               </p>
             </object>
           ) : (
-            <img
+            <SafeImage
+              key={source.url}
               src={source.url}
               alt={`Document: ${document.name}`}
+              containerClassName="w-full"
               className="w-full max-h-[60dvh] object-contain rounded-xl bg-light-bg border border-border"
+              fallback={
+                <div className="w-full py-10 px-4 text-center rounded-xl bg-light-bg border border-border text-sm text-text-muted">
+                  Document preview could not be loaded. Re-upload or download the file to view it.
+                </div>
+              }
             />
           )}
 

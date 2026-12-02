@@ -23,6 +23,7 @@ import { adminApi } from '../../lib/adminApi';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminEmptyState, AdminTableSkeleton } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 
 interface TravelPkg {
   _id: string;
@@ -333,14 +334,11 @@ export const AdminPackagesPage: React.FC = () => {
               <div>
                 {/* Image Cover */}
                 <div className="relative h-48 bg-gray-100 overflow-hidden group">
-                  <img
-                    src={pkg.coverImageUrl}
+                  <SafeImage
+                    src={pkg.coverImageUrl || 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800'}
                     alt={pkg.title}
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src =
-                        'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800';
-                    }}
                   />
                   <div className="absolute top-3 left-3 flex items-center gap-1.5">
                     <span

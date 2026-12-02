@@ -18,6 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Avatar } from '../components/ui/Avatar';
 import { StoryCard } from '../components/feature/StoryCard';
+import { SafeImage } from '../components/common/SafeImage';
 
 export const StoryDetailPage: React.FC = () => {
   const { storySlug } = useParams<{ storySlug: string }>();
@@ -66,10 +67,17 @@ export const StoryDetailPage: React.FC = () => {
       {/* 1. TOP COVER BANNER (Matching Reference Screen 11) */}
       <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[200px] max-h-[340px] w-full bg-gradient-to-br from-emerald-900 to-teal-800 shadow-float">
         {story.coverImageUrl ? (
-          <img
+          <SafeImage
             src={story.coverImageUrl}
             alt={story.title}
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover"
+            fallback={
+              <div className="w-full h-full flex flex-col items-center justify-center text-white/75 gap-2">
+                <Camera className="w-9 h-9" />
+                <span className="text-xs font-medium">{story.destination}</span>
+              </div>
+            }
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-white/75 gap-2">
@@ -169,9 +177,10 @@ export const StoryDetailPage: React.FC = () => {
                     key={i}
                     className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 border border-border group shadow-xs"
                   >
-                    <img
+                    <SafeImage
                       src={imgUrl}
                       alt={`Gallery view ${i + 1}`}
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>

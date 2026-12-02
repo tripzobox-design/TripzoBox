@@ -4,6 +4,7 @@ import { ChatThread } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
+import { SafeImage } from '../components/common/SafeImage';
 import { messagesApi } from '../lib/api';
 import { ReportModal } from '../components/safety/ReportModal';
 import { EmergencyAssistanceModal } from '../components/safety/EmergencyAssistanceModal';
@@ -134,9 +135,10 @@ export const MessagesPage: React.FC = () => {
                     isActive ? 'bg-accent/20' : 'hover:bg-light-bg'
                   }`}
                 >
-                  <img
+                  <SafeImage
                     src={thread.coverImage}
                     alt={thread.tripName}
+                    containerClassName="w-11 h-11 rounded-xl shrink-0"
                     className="w-11 h-11 rounded-xl object-cover shrink-0 border border-border"
                   />
                   <div className="min-w-0 flex-1">
@@ -164,9 +166,10 @@ export const MessagesPage: React.FC = () => {
           <div className="p-4 bg-white border-b border-border flex items-center justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" aria-label="Back to conversations" onClick={() => setMobileChatOpen(false)} className="md:hidden p-2 -ml-2 shrink-0 rounded-lg hover:bg-light-bg"><ArrowLeft className="w-5 h-5" /></button>
-              <img
+              <SafeImage
                 src={activeThread.coverImage}
                 alt={activeThread.tripName}
+                containerClassName="w-10 h-10 rounded-xl shrink-0"
                 className="w-10 h-10 rounded-xl object-cover border border-border"
               />
               <div>

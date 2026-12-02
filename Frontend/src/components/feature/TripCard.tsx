@@ -17,6 +17,8 @@ import {
 import { Trip } from '../../types';
 import { useTrips } from '../../context/TripsContext';
 import { useAuth } from '../../context/AuthContext';
+import { SafeImage } from '../common/SafeImage';
+import { Avatar } from '../ui/Avatar';
 
 export interface TripCardProps {
   trip: Trip;
@@ -80,9 +82,10 @@ export const TripCard: React.FC<TripCardProps> = ({
     >
       {/* Left: Thumbnail matching Trip Diary */}
       <div className="relative w-20 min-[360px]:w-24 min-[400px]:w-28 h-24 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-200 shadow-2xs">
-        <img
+        <SafeImage
           src={trip.coverImageUrl}
           alt={trip.name}
+          containerClassName="w-full h-full"
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
         />
@@ -155,23 +158,14 @@ export const TripCard: React.FC<TripCardProps> = ({
           <div className="flex items-center gap-1.5 mt-1 pt-1 border-t border-gray-100 min-w-0">
             {trip.members.length > 0 && (
               <div className="flex -space-x-1 overflow-hidden shrink-0">
-                {trip.members.slice(0, 3).map((member, idx) =>
-                  member.avatarUrl ? (
-                    <img
-                      key={member.id || idx}
-                      className="inline-block h-4 w-4 rounded-full ring-1 ring-white object-cover shrink-0 bg-emerald-100"
-                      src={member.avatarUrl}
-                      alt={member.name}
-                    />
-                  ) : (
-                    <span
-                      key={member.id || idx}
-                      className="inline-flex h-4 w-4 rounded-full ring-1 ring-white bg-[#0D5A46] text-white text-[8px] font-bold items-center justify-center shrink-0"
-                    >
-                      {(member.name || 'T').trim().charAt(0).toUpperCase()}
-                    </span>
-                  )
-                )}
+                {trip.members.slice(0, 3).map((member, idx) => (
+                  <Avatar
+                    key={member.id || idx}
+                    src={member.avatarUrl}
+                    name={member.name || 'T'}
+                    className="h-4 w-4 text-[8px] ring-1 ring-white shrink-0"
+                  />
+                ))}
               </div>
             )}
             <span className="text-[10px] text-gray-500 truncate min-w-0 flex-1">
@@ -238,9 +232,10 @@ export const TripCard: React.FC<TripCardProps> = ({
         <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
           {/* Landscape Thumbnail (Matching Diary Screen) */}
           <div className="relative w-28 h-24 sm:w-40 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
-            <img
+            <SafeImage
               src={trip.coverImageUrl}
               alt={trip.name}
+              containerClassName="w-full h-full"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
             />
@@ -315,11 +310,11 @@ export const TripCard: React.FC<TripCardProps> = ({
               {trip.members.length > 0 && (
                 <div className="flex -space-x-1.5 overflow-hidden shrink-0">
                   {trip.members.slice(0, 3).map((member, idx) => (
-                    <img
+                    <Avatar
                       key={member.id || idx}
-                      className="inline-block h-5 w-5 rounded-full ring-2 ring-white object-cover"
                       src={member.avatarUrl}
-                      alt={member.name}
+                      name={member.name || 'T'}
+                      className="h-5 w-5 text-[9px] ring-2 ring-white"
                     />
                   ))}
                 </div>
@@ -444,9 +439,10 @@ export const TripCard: React.FC<TripCardProps> = ({
       >
       {/* 1. Cover Image with Badge & Bookmark */}
       <div className="relative w-full aspect-[16/10] overflow-hidden bg-gray-100">
-        <img
+        <SafeImage
           src={trip.coverImageUrl}
           alt={trip.name}
+          containerClassName="w-full h-full"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
         />
@@ -518,11 +514,11 @@ export const TripCard: React.FC<TripCardProps> = ({
           <div className="flex items-center justify-between gap-1.5 mt-1.5 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-gray-100">
             <div className="flex -space-x-1 sm:-space-x-1.5 overflow-hidden">
               {trip.members.slice(0, 3).map((member, idx) => (
-                <img
+                <Avatar
                   key={member.id || idx}
-                  className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-2 ring-white object-cover"
                   src={member.avatarUrl}
-                  alt={member.name}
+                  name={member.name || 'T'}
+                  className="h-5 w-5 sm:h-6 sm:w-6 text-[9px] ring-2 ring-white"
                 />
               ))}
             </div>

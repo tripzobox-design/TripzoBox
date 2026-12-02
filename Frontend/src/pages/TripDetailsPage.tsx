@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { SafeImage } from '../components/common/SafeImage';
 import {
   ArrowLeft,
   Calendar,
@@ -418,9 +419,10 @@ export const TripDetailsPage: React.FC = () => {
       />
       {/* 1. HERO BANNER (Matching Reference Screen 4) */}
       <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[260px] max-h-[420px] w-full bg-emerald-950 shadow-float">
-        <img
+        <SafeImage
           src={trip.coverImageUrl}
           alt={trip.name}
+          containerClassName="w-full h-full"
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30" />

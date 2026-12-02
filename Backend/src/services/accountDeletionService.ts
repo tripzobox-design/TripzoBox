@@ -14,6 +14,7 @@ import { Notification } from '../models/Notification.js';
 import { Story } from '../models/Story.js';
 import { DiaryEntry } from '../models/DiaryEntry.js';
 import { VaultDocument } from '../models/VaultDocument.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import {
   EmergencyContact,
   TrustedContact,
@@ -605,6 +606,7 @@ const deleteOwnedUploadFiles = async (filenames: string[], excludeUserId: string
         console.warn('[Account Deletion] Failed to remove local upload file:', err?.message || err);
       }
     });
+    await MediaAsset.deleteOne({ filename }).catch(() => {});
   }
 };
 

@@ -28,6 +28,7 @@ import { User, Trip } from '../../types';
 import { IdentityVerificationItem, AdminAuditLogItem } from '../../types/admin';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton } from '../../components/admin/AdminEmptyState';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminUserDetailsPage: React.FC = () => {
   const { userId } = useParams<{ userId: string }>();
@@ -144,10 +145,10 @@ export const AdminUserDetailsPage: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-subtle">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            <img
-              src={user.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}
-              alt={user.name}
-              className="w-20 h-20 rounded-3xl object-cover ring-4 ring-slate-100 shadow-md"
+            <Avatar
+              src={user.avatarUrl}
+              name={user.name || 'U'}
+              className="w-20 h-20 rounded-3xl ring-4 ring-slate-100 shadow-md shrink-0"
             />
             <div>
               <div className="flex items-center gap-3">

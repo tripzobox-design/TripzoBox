@@ -14,6 +14,7 @@ import {
 import { adminApi } from '../../lib/adminApi';
 import { CMSContent } from '../../types/admin';
 import { AdminTableSkeleton } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 
 export const AdminCmsHomepagePage: React.FC = () => {
   const [content, setContent] = useState<CMSContent | null>(null);
@@ -372,10 +373,12 @@ export const AdminCmsHomepagePage: React.FC = () => {
           {/* Simulated Hero */}
           <div className="relative rounded-3xl overflow-hidden min-h-[380px] bg-slate-950 p-8 sm:p-12 flex flex-col justify-center text-center">
             {content.hero.bgImageUrl && (
-              <img
+              <SafeImage
                 src={content.hero.bgImageUrl}
                 alt=""
+                containerClassName="hidden"
                 className="absolute inset-0 w-full h-full object-cover opacity-30"
+                fallback={null}
               />
             )}
             <div className="relative z-10 max-w-2xl mx-auto space-y-4">

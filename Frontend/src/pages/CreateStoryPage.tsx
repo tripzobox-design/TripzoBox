@@ -32,7 +32,8 @@ import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
-import { api } from '../lib/api';
+import { SafeImage } from '../components/common/SafeImage';
+import { readFileAsDataUrl, uploadMediaFile } from '../lib/media';
 
 type StoryStep = 1 | 2 | 3 | 4;
 
@@ -59,14 +60,6 @@ const extractMonthYear = (rawDate: string): string => {
   const monthMatch = mainPart.match(/([A-Za-z]{3,9}\s+\d{4})/);
   return monthMatch ? monthMatch[1] : mainPart;
 };
-
-const readFileAsDataUrl = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.readAsDataURL(file);
-  });
 
 export const CreateStoryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -247,13 +240,7 @@ export const CreateStoryPage: React.FC = () => {
 
   const uploadOrReadPhoto = async (file: File): Promise<string> => {
     if (isLoggedIn) {
-      try {
-        const res = await api.upload<{ url?: string }>(file);
-        const uploadedUrl = res?.data?.url;
-        if (uploadedUrl) return uploadedUrl;
-      } catch {
-        // Fall back to local data URL when offline or upload endpoint unavailable
-      }
+      return uploadMediaFile(file);
     }
     return readFileAsDataUrl(file);
   };
@@ -385,9 +372,10 @@ export const CreateStoryPage: React.FC = () => {
 
           {/* Right Hiker Landscape Banner with Script Quote */}
           <div className="w-full md:w-80 h-32 sm:h-36 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-white/60">
-            <img
+            <SafeImage
               src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80"
               alt="Hiker journey"
+              containerClassName="w-full h-full"
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
@@ -663,13 +651,22 @@ export const CreateStoryPage: React.FC = () => {
                       {/* Image or clean fallback */}
                       <div className="relative h-24 sm:h-28 w-full overflow-hidden bg-emerald-50/60">
                         {showPhoto ? (
-                          <img
+                          <SafeImage
                             src={item.imageUrl}
                             alt={item.title}
+                            containerClassName="w-full h-full"
                             onError={() =>
                               setFailedExpImages((prev) => ({ ...prev, [item.id]: true }))
                             }
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            fallback={
+                              <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-emerald-700/70 bg-gradient-to-br from-emerald-50 to-teal-50/80">
+                                <MapPin className="w-5 h-5" />
+                                <span className="text-[10px] font-semibold uppercase tracking-wide px-2 truncate max-w-full">
+                                  {item.category}
+                                </span>
+                              </div>
+                            }
                           />
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-emerald-700/70 bg-gradient-to-br from-emerald-50 to-teal-50/80">
@@ -827,9 +824,10 @@ export const CreateStoryPage: React.FC = () => {
                 />
                 <div className="flex items-center gap-3">
                   {coverPhoto ? (
-                    <img
+                    <SafeImage
                       src={coverPhoto}
                       alt="Cover preview"
+                      containerClassName="w-20 h-11 rounded-xl"
                       className="w-20 h-11 rounded-xl object-cover border border-gray-200 shadow-2xs"
                     />
                   ) : (
@@ -911,9 +909,10 @@ export const CreateStoryPage: React.FC = () => {
 
             <div className="rounded-2xl border border-gray-200/90 overflow-hidden shadow-2xs bg-white">
               {coverPhoto ? (
-                <img
+                <SafeImage
                   src={coverPhoto}
                   alt="Story preview"
+                  containerClassName="w-full h-36"
                   className="w-full h-36 object-cover"
                 />
               ) : (
@@ -1144,9 +1143,10 @@ export const CreateStoryPage: React.FC = () => {
                     key={idx}
                     className="relative w-28 h-20 rounded-xl overflow-hidden border border-gray-200 shadow-2xs group"
                   >
-                    <img
+                    <SafeImage
                       src={photo}
                       alt={`Story photo ${idx + 1}`}
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
                     <button
@@ -1227,9 +1227,10 @@ export const CreateStoryPage: React.FC = () => {
             {/* Large Cover Photo */}
             <div className="h-48 sm:h-64 w-full overflow-hidden bg-gradient-to-br from-emerald-50 to-teal-100/70">
               {coverPhoto ? (
-                <img
+                <SafeImage
                   src={coverPhoto}
                   alt="Story banner"
+                  containerClassName="w-full h-full"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -1274,10 +1275,11 @@ export const CreateStoryPage: React.FC = () => {
               {storyPhotos.length > 0 && (
                 <div className="grid grid-cols-4 gap-2 pt-2">
                   {storyPhotos.slice(0, 4).map((p, idx) => (
-                    <img
+                    <SafeImage
                       key={idx}
                       src={p}
                       alt={`Gallery thumbnail ${idx + 1}`}
+                      containerClassName="h-16 sm:h-20 w-full rounded-xl"
                       className="h-16 sm:h-20 w-full object-cover rounded-xl border border-gray-100"
                     />
                   ))}

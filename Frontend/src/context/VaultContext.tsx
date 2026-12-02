@@ -347,7 +347,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Also upload online so it is accessible across devices & eligible shared contacts
     let uploadedFileUrl: string | undefined;
     try {
-      const uploadRes = await vaultApi.uploadFile(file);
+      const uploadRes = await vaultApi.uploadFile(file, 'vault');
       if (uploadRes?.url) uploadedFileUrl = uploadRes.url;
     } catch {
       // Device offline — IndexedDB offline cache still works
@@ -390,7 +390,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     let uploadedFileUrl: string | undefined = doc.fileUrl;
     try {
-      const uploadRes = await vaultApi.uploadFile(file);
+      const uploadRes = await vaultApi.uploadFile(file, 'vault');
       if (uploadRes?.url) uploadedFileUrl = uploadRes.url;
     } catch {
       // Offline cache preserved

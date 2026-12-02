@@ -20,6 +20,8 @@ import { useDestinations } from '../context/DestinationsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
+import { SafeImage } from '../components/common/SafeImage';
+import { uploadMediaFile } from '../lib/media';
 import { Destination } from '../types';
 
 export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (destination: Destination) => void; onCancel?: () => void }> = ({ embedded = false, onCreated, onCancel }) => {
@@ -109,21 +111,22 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
     },
   ];
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, isCover = true) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, isCover = true) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        if (isCover) {
-          setCoverPhoto(reader.result);
-        } else {
-          setGalleryPhotos((prev) => [...prev, reader.result as string]);
-        }
+    try {
+      const uploadedUrl = await uploadMediaFile(file, { allowDataUrlFallback: false });
+      if (isCover) {
+        setCoverPhoto(uploadedUrl);
+      } else {
+        setGalleryPhotos((prev) => [...prev, uploadedUrl]);
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to upload image. Please try again.', 'error');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleAddGalleryUrl = () => {
@@ -612,9 +615,10 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                   Primary Cover Photo *
                 </span>
                 <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-gray-100 border border-border shadow-subtle group">
-                  <img
+                  <SafeImage
                     src={coverPhoto}
                     alt="Cover Preview"
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -725,9 +729,10 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                         key={idx}
                         className="relative aspect-video rounded-xl overflow-hidden bg-gray-100 border border-border group"
                       >
-                        <img
+                        <SafeImage
                           src={imgUrl}
                           alt={`Gallery ${idx + 1}`}
+                          containerClassName="w-full h-full"
                           className="w-full h-full object-cover"
                         />
                         <button

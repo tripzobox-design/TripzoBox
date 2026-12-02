@@ -16,6 +16,7 @@ import { AdminUser, AdminRole } from '../../types/admin';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminStaffPage: React.FC = () => {
   const { admin: currentAdmin } = useAdminAuth();
@@ -167,10 +168,11 @@ export const AdminStaffPage: React.FC = () => {
                     <tr key={adm.id} className="hover:bg-slate-50/60 transition">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={adm.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
-                            alt=""
-                            className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100"
+                          <Avatar
+                            src={adm.avatarUrl}
+                            name={adm.name || 'A'}
+                            size="md"
+                            className="w-10 h-10 ring-2 ring-slate-100 shrink-0"
                           />
                           <div>
                             <p className="font-bold text-slate-900 text-xs sm:text-sm">

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, MessageSquare, ChevronDown, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationBell } from './NotificationBell';
+import { Avatar } from '../ui/Avatar';
 
 export const AccountNav: React.FC = () => {
   const { user, logout } = useAuth();
@@ -23,13 +24,7 @@ export const AccountNav: React.FC = () => {
       <NotificationBell />
       <details ref={menu} className="relative">
         <summary aria-label="Open account menu" className="list-none flex items-center gap-2 rounded-full border border-border p-1.5 cursor-pointer hover:border-primary/40 [&::-webkit-details-marker]:hidden">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover" />
-          ) : (
-            <span className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0D5A46] to-emerald-600 text-white font-bold text-xs flex items-center justify-center select-none">
-              {(user.name || 'U').trim().charAt(0).toUpperCase()}
-            </span>
-          )}
+          <Avatar src={user.avatarUrl} name={user.name || 'User'} size="sm" className="!border-0" />
           <span className="hidden xl:block text-sm font-semibold text-text max-w-24 truncate">{user.name.split(' ')[0]}</span>
           <ChevronDown className="w-3.5 h-3.5 text-text-muted mr-1" />
         </summary>

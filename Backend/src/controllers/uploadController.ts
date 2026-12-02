@@ -1,6 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { resolvePublicUploadUrl, saveUploadedFile } from '../middleware/upload.js';
+import { IMediaAsset } from '../models/MediaAsset.js';
 
 export const uploadFile = async (
   req: AuthRequest,
@@ -13,18 +15,29 @@ export const uploadFile = async (
       return;
     }
 
-    const host = req.get('host') || 'localhost:5000';
-    const protocol = req.protocol;
-    const fileUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
+    const scopeParam = typeof req.query.scope === 'string' ? req.query.scope : '';
+    const scopeHeader = typeof req.headers['x-upload-scope'] === 'string' ? req.headers['x-upload-scope'] : '';
+    let source: IMediaAsset['source'] = 'upload';
+    if (req.originalUrl.includes('/admin/media')) {
+      source = 'media';
+    } else if (scopeParam === 'vault' || scopeHeader === 'vault') {
+      source = 'vault';
+    }
+
+    const asset = await saveUploadedFile(req.file, {
+      source,
+      uploadedBy: req.user?.id,
+    });
+    const fileUrl = resolvePublicUploadUrl(req, asset.filename);
 
     sendSuccess(
       res,
       {
         url: fileUrl,
-        filename: req.file.filename,
-        originalName: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
+        filename: asset.filename,
+        originalName: asset.originalName,
+        mimetype: asset.mimetype,
+        size: asset.size,
       },
       'File uploaded successfully',
       201

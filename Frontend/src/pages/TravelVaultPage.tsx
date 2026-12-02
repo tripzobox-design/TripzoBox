@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
 import {
   Shield,
   FileText,
@@ -1247,9 +1249,10 @@ export const TravelVaultPage: React.FC = () => {
                     ) : uploadedPreviewUrl ? (
                       <div className="rounded-2xl border border-gray-200/90 overflow-hidden bg-gray-100 p-2 text-center">
                         <div className="relative aspect-[3/4] max-h-56 mx-auto rounded-xl overflow-hidden shadow-xs border border-gray-300">
-                          <img
+                          <SafeImage
                             src={uploadedPreviewUrl}
                             alt="Document Preview"
+                            containerClassName="w-full h-full"
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold backdrop-blur-xs">
@@ -1471,17 +1474,12 @@ export const TravelVaultPage: React.FC = () => {
                                     }`}
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
-                                      {person.avatarUrl ? (
-                                        <img
-                                          src={person.avatarUrl}
-                                          alt={person.name}
-                                          className="w-6 h-6 rounded-full object-cover shrink-0"
-                                        />
-                                      ) : (
-                                        <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center justify-center shrink-0">
-                                          {person.name.charAt(0).toUpperCase()}
-                                        </span>
-                                      )}
+                                      <Avatar
+                                        src={person.avatarUrl}
+                                        name={person.name}
+                                        size="xs"
+                                        className="w-6 h-6 text-[10px] shrink-0"
+                                      />
                                       <div className="min-w-0">
                                         <p className="font-semibold truncate">{person.name}</p>
                                         <p className="text-[10px] text-gray-400 truncate">
@@ -1740,10 +1738,12 @@ export const TravelVaultPage: React.FC = () => {
                 <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 flex items-center gap-3">
                   <div className="w-12 h-12 rounded-xl overflow-hidden bg-white border border-gray-200 shrink-0 flex items-center justify-center">
                     {shareDoc.thumbnailUrl ? (
-                      <img
+                      <SafeImage
                         src={shareDoc.thumbnailUrl}
                         alt={shareDoc.name}
+                        containerClassName="w-full h-full"
                         className="w-full h-full object-cover"
+                        fallback={<FileText className="w-5 h-5 text-emerald-700" />}
                       />
                     ) : (
                       <FileText className="w-5 h-5 text-emerald-700" />
@@ -1807,17 +1807,12 @@ export const TravelVaultPage: React.FC = () => {
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                {person.avatarUrl ? (
-                                  <img
-                                    src={person.avatarUrl}
-                                    alt={person.name}
-                                    className="w-9 h-9 rounded-full object-cover border border-white shrink-0"
-                                  />
-                                ) : (
-                                  <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
-                                    {person.name.charAt(0).toUpperCase()}
-                                  </div>
-                                )}
+                                <Avatar
+                                  src={person.avatarUrl}
+                                  name={person.name}
+                                  size="sm"
+                                  className="w-9 h-9 border border-white shrink-0"
+                                />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <h5 className="font-semibold text-xs sm:text-sm text-gray-900 truncate">

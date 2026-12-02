@@ -17,6 +17,8 @@ import { useDiary } from '../context/DiaryContext';
 import { Button } from '../components/ui/Button';
 import { TripCard } from '../components/feature/TripCard';
 import { StoryCard } from '../components/feature/StoryCard';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -65,33 +67,30 @@ export const DashboardPage: React.FC = () => {
         </div>
         {/* Avatar — mobile only for quick profile access */}
         <div className="sm:hidden shrink-0">
-          {user.avatarUrl ? (
-            <img
+          <button
+            type="button"
+            onClick={() => navigate('/app/profile')}
+            aria-label="Open profile"
+            className="rounded-full cursor-pointer"
+          >
+            <Avatar
               src={user.avatarUrl}
-              alt={user.name}
-              onClick={() => navigate('/app/profile')}
-              className="w-10 h-10 rounded-full object-cover border-2 border-primary/30 shadow-subtle cursor-pointer"
+              name={user.name || 'U'}
+              className="w-10 h-10 border-2 border-primary/30 shadow-subtle"
             />
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate('/app/profile')}
-              aria-label="Open profile"
-              className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0D5A46] to-emerald-600 text-white font-bold text-sm flex items-center justify-center border-2 border-primary/30 shadow-subtle cursor-pointer"
-            >
-              {(user.name || 'U').trim().charAt(0).toUpperCase()}
-            </button>
-          )}
+          </button>
         </div>
       </div>
 
       {/* HERO SEARCH BANNER (Matching Screen 3) */}
-      <div className="relative rounded-3xl overflow-hidden shadow-card h-[140px] sm:h-[200px] flex items-center justify-center p-4 sm:p-6 text-white">
+      <div className="relative rounded-3xl overflow-hidden shadow-card h-[140px] sm:h-[200px] flex items-center justify-center p-4 sm:p-6 text-white bg-emerald-950">
         {/* Background Landscape Photo */}
         <div className="absolute inset-0 z-0">
-          <img
+          <SafeImage
             src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=1600&q=85"
             alt="Misty tea gardens and mountains"
+            loading="eager"
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-black/25" />
@@ -369,9 +368,10 @@ export const DashboardPage: React.FC = () => {
               >
                 <div>
                   <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-gray-100">
-                    <img
+                    <SafeImage
                       src={dest.imageUrl}
                       alt={dest.name}
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
                     />

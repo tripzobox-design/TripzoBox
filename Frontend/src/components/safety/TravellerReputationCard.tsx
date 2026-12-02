@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, MessageSquare, Clock, ThumbsUp, HeartHandshake, Shield, Flag } from 'lucide-react';
 import { TravellerReviewItem, User } from '../../types';
+import { Avatar } from '../ui/Avatar';
 
 interface TravellerReputationCardProps {
   user: Partial<User>;
@@ -190,13 +191,14 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
               <div key={rev.id} className="p-4 bg-white space-y-2 hover:bg-gray-50/50 transition-colors">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <img
+                    <Avatar
                       src={
                         rev.reviewerAvatar ||
                         'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'
                       }
-                      alt={rev.reviewerName}
-                      className="w-8 h-8 rounded-full object-cover border border-gray-200"
+                      name={rev.reviewerName}
+                      size="sm"
+                      className="w-8 h-8 border border-gray-200 shrink-0"
                     />
                     <div>
                       <span className="font-bold text-xs text-gray-900 block leading-tight">

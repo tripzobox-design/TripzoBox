@@ -16,6 +16,7 @@ import {
 import { adminApi } from '../../lib/adminApi';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton, AdminEmptyState } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 
 export const AdminDestinationsPage: React.FC = () => {
   const [destinations, setDestinations] = useState<any[]>([]);
@@ -240,9 +241,10 @@ export const AdminDestinationsPage: React.FC = () => {
                   <tr key={d.id || d._id} className="hover:bg-slate-50/60 transition">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <img
+                        <SafeImage
                           src={d.imageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=120&q=80'}
-                          alt=""
+                          alt={d.name}
+                          containerClassName="w-12 h-12 rounded-2xl shrink-0"
                           className="w-12 h-12 rounded-2xl object-cover shrink-0"
                         />
                         <div>

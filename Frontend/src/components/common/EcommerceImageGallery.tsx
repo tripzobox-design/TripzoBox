@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X, Image as ImageIcon } from 'lucide-react';
+import { resolveImageUrl } from '../../lib/media';
 
 interface EcommerceImageGalleryProps {
   images: string[];
@@ -13,8 +14,10 @@ export const EcommerceImageGallery: React.FC<EcommerceImageGalleryProps> = ({
   title = 'Gallery Image',
   className = '',
 }) => {
-  // Deduplicate and filter valid image URLs
-  const images = Array.from(new Set(rawImages.filter(Boolean)));
+  // Resolve, deduplicate, and filter valid image URLs
+  const images = Array.from(
+    new Set(rawImages.map((img) => resolveImageUrl(img)).filter(Boolean))
+  );
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});

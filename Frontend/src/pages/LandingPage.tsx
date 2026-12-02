@@ -20,6 +20,7 @@ import { contentApi } from '../lib/api';
 import { HeroInteractiveShowcase } from '../components/feature/HeroInteractiveShowcase';
 import { MemberHome } from '../components/feature/MemberHome';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
 
 const communityHighlights = [
   {
@@ -95,11 +96,13 @@ export const LandingPage: React.FC = () => {
         aria-label="Tripzobox Hero Showcase"
       >
         <div className="absolute inset-0 pointer-events-none">
-          <img
+          <SafeImage
             src={cmsHero?.bgImageUrl || "https://images.unsplash.com/photo-1475924156734-496f6cac6ec1?auto=format&fit=crop&w=2400&q=90"}
             alt=""
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover object-center"
             loading="eager"
+            fallback={<div className="w-full h-full bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950" />}
             {...{ fetchpriority: 'high' }}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-slate-950/20" />
@@ -300,14 +303,16 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden shadow-subtle">
+          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden shadow-subtle bg-emerald-950">
             {communityHighlights.map((highlight, index) => (
-              <img
+              <SafeImage
                 key={highlight.image}
                 src={highlight.image}
                 alt={index === communitySlide ? highlight.alt : ''}
                 aria-hidden={index !== communitySlide}
-                className={`absolute inset-0 w-full h-full object-cover motion-safe:transition-opacity motion-safe:duration-500 ${index === communitySlide ? 'opacity-100' : 'opacity-0'}`}
+                containerClassName={`absolute inset-0 w-full h-full motion-safe:transition-opacity motion-safe:duration-500 ${index === communitySlide ? 'opacity-100' : 'opacity-0'}`}
+                className="w-full h-full object-cover"
+                fallback={null}
               />
             ))}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
@@ -325,7 +330,7 @@ export const LandingPage: React.FC = () => {
       <section className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 mt-6 lg:mt-20">
         <div className="lg:hidden rounded-3xl border border-emerald-100 bg-white p-4 sm:p-6 shadow-subtle">
           <div className="flex items-center gap-4 sm:gap-6">
-            <img src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=400&q=80" alt="A peaceful escape among green hills" loading="lazy" className="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl object-cover" />
+            <SafeImage src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=400&q=80" alt="A peaceful escape among green hills" loading="lazy" containerClassName="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl overflow-hidden" className="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl object-cover" />
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold tracking-wider uppercase text-primary"><Compass className="w-3.5 h-3.5" />A little inspiration</span>
               <h3 className="font-heading font-bold text-lg sm:text-2xl leading-tight text-text mt-2">Make room for a new place.</h3>

@@ -54,6 +54,9 @@ import { TravellerRatingsCard } from '../components/feature/TravellerRatingsCard
 import { DeleteAccountModal } from '../components/feature/DeleteAccountModal';
 import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
+import { uploadMediaFile } from '../lib/media';
 import { VaultDocument } from '../types';
 import { authApi } from '../lib/api';
 
@@ -173,7 +176,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [isMobileTabsOpen, setIsMobileTabsOpen] = useState(false);
 
-  const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -188,25 +191,17 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
     }
 
     setAvatarLoading(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const result = reader.result as string;
-      try {
-        await updateProfile({ avatarUrl: result });
-        success('Profile photo updated successfully!', 'Photo Changed');
-        setModalType(null);
-      } catch (err: any) {
-        toastError('Failed to update profile photo: ' + (err?.message || 'Unknown error'));
-      } finally {
-        setAvatarLoading(false);
-      }
-    };
-    reader.onerror = () => {
-      toastError('Could not read image file. Please try again.');
+    try {
+      const uploadedUrl = await uploadMediaFile(file, { allowDataUrlFallback: false });
+      await updateProfile({ avatarUrl: uploadedUrl });
+      success('Profile photo updated successfully!', 'Photo Changed');
+      setModalType(null);
+    } catch (err: any) {
+      toastError('Failed to update profile photo: ' + (err?.message || 'Unknown error'));
+    } finally {
       setAvatarLoading(false);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+      e.target.value = '';
+    }
   };
 
   const handleRemoveAvatar = async () => {
@@ -790,9 +785,10 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
               <div className="relative rounded-2xl sm:rounded-3xl border border-gray-200/90 overflow-hidden bg-white shadow-2xs">
                 {/* Cover Banner */}
                 <div className="h-32 sm:h-40 w-full overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-700 relative">
-                  <img
+                  <SafeImage
                     src={user.coverUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'}
                     alt="Cover"
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover opacity-50"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
@@ -808,20 +804,11 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       title="Click to change profile photo"
                       aria-label="Change profile photo"
                     >
-                      {user.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt={user.name}
-                          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 border-white shadow-md bg-white transition-transform duration-200 group-hover:scale-105"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
-                        />
-                      ) : (
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-tr from-[#0D5A46] to-emerald-600 text-white font-bold text-3xl sm:text-4xl flex items-center justify-center border-4 border-white shadow-md transition-transform duration-200 group-hover:scale-105 select-none">
-                          {(user.name || 'U').trim().charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <Avatar
+                        src={user.avatarUrl}
+                        name={user.name}
+                        className="w-24 h-24 sm:w-28 sm:h-28 border-4 border-white shadow-md bg-white transition-transform duration-200 group-hover:scale-105"
+                      />
                       <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[11px] font-semibold border-4 border-white">
                         <Camera className="w-5 h-5 mb-0.5 text-white stroke-[2.2]" />
                         <span>Change</span>
@@ -1283,9 +1270,10 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       className="p-4 rounded-2xl border border-gray-200 bg-white shadow-2xs flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
-                        <img
+                        <SafeImage
                           src={entry.photos[0] || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80'}
                           alt={entry.place}
+                          containerClassName="w-16 h-12 rounded-xl shrink-0"
                           className="w-16 h-12 rounded-xl object-cover shrink-0"
                         />
                         <div>
@@ -2012,20 +2000,11 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
             {/* Current Avatar Display */}
             <div className="flex flex-col items-center justify-center py-5">
               <div className="relative">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="w-24 h-24 rounded-full object-cover border-4 border-emerald-100 shadow-md"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#0D5A46] to-emerald-600 text-white font-bold text-3xl flex items-center justify-center border-4 border-emerald-100 shadow-md select-none">
-                    {(user.name || 'U').trim().charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <Avatar
+                  src={user.avatarUrl}
+                  name={user.name}
+                  className="w-24 h-24 border-4 border-emerald-100 shadow-md"
+                />
                 {avatarLoading && (
                   <div className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center">
                     <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />

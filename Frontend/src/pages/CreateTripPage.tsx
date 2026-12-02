@@ -33,6 +33,7 @@ import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { vaultApi } from '../lib/api';
+import { SafeImage } from '../components/common/SafeImage';
 
 type CreateTripStep = 1 | 2 | 3;
 
@@ -408,9 +409,10 @@ export const CreateTripPage: React.FC = () => {
 
         {/* Right Panoramic Scenic Image Thumbnail */}
         <div className="w-full md:w-56 h-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-gray-100">
-          <img
+          <SafeImage
             src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80"
             alt="Scenic mountain journey"
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
@@ -1095,9 +1097,10 @@ export const CreateTripPage: React.FC = () => {
                     key={idx}
                     className="relative h-28 sm:h-32 rounded-2xl overflow-hidden border border-gray-200 group shadow-2xs"
                   >
-                    <img
+                    <SafeImage
                       src={url}
                       alt={`Trip photo ${idx + 1}`}
+                      containerClassName="w-full h-full"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     {idx === 0 && (

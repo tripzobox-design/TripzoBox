@@ -1,5 +1,6 @@
 import React from 'react';
 import { User } from '../../types';
+import { resolveImageUrl } from '../../lib/media';
 
 export interface AvatarProps {
   src?: string;
@@ -14,11 +15,12 @@ export const Avatar: React.FC<AvatarProps> = ({
   size = 'md',
   className = '',
 }) => {
+  const resolvedSrc = resolveImageUrl(src);
   const [imgError, setImgError] = React.useState(false);
 
   React.useEffect(() => {
     setImgError(false);
-  }, [src]);
+  }, [resolvedSrc]);
 
   const sizeMap = {
     xs: 'w-6 h-6 text-[10px]',
@@ -34,7 +36,7 @@ export const Avatar: React.FC<AvatarProps> = ({
     return str.trim().charAt(0).toUpperCase();
   };
 
-  const hasPhoto = src && src.trim() && !imgError;
+  const hasPhoto = Boolean(resolvedSrc && !imgError);
 
   return (
     <div
@@ -46,7 +48,7 @@ export const Avatar: React.FC<AvatarProps> = ({
     >
       {hasPhoto ? (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={name}
           className="w-full h-full object-cover"
           onError={() => setImgError(true)}

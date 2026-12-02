@@ -46,6 +46,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { authApi, configApi, getBackendOrigin, warmBackend } from '../lib/api';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
+import { Avatar } from '../components/ui/Avatar';
 
 export interface AuthPageProps {
   initialMode?: 'signup' | 'login';
@@ -812,17 +814,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                   />
 
                   <div className="relative mb-2">
-                    {signupAvatar ? (
-                      <img
-                        src={signupAvatar}
-                        alt={fullName || 'You'}
-                        className="w-20 h-20 rounded-full object-cover border-3 border-emerald-500 shadow-sm"
-                      />
-                    ) : (
-                      <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#0D5A46] to-emerald-600 text-white font-bold text-2xl flex items-center justify-center border-3 border-emerald-100 shadow-sm select-none">
-                        {(fullName || 'U').trim().charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <Avatar
+                      src={signupAvatar}
+                      name={fullName || 'U'}
+                      size="xl"
+                      className="w-20 h-20 border-3 border-emerald-500/40 shadow-sm"
+                    />
                   </div>
 
                   <p className="text-xs font-bold text-gray-800">
@@ -1195,14 +1192,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       <div className="relative lg:w-1/2 lg:min-h-screen min-h-[260px] sm:min-h-[340px] flex flex-col justify-between p-5 sm:p-10 lg:p-14 text-white overflow-hidden bg-emerald-950">
         {/* Full-bleed background image with smooth crossfade */}
         <div className="absolute inset-0 z-0">
-          <img
+          <SafeImage
             src={
               isLogin
                 ? 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=85'
                 : 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1920&q=85'
             }
             alt={isLogin ? 'Scenic mountain lake vista' : 'Majestic alpine summit'}
+            loading="eager"
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover transform scale-105 transition-all duration-1000 ease-out"
+            fallback={<div className="w-full h-full bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950" />}
           />
           {/* Refined gradient overlay for high contrast and rich atmosphere */}
           <div className="absolute inset-0 z-1 bg-gradient-to-t from-black/90 via-black/45 to-black/55" />
@@ -1231,20 +1231,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               <div className="flex pt-3 sm:pt-4 items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs text-white/80">
                 <div className="flex -space-x-2 overflow-hidden">
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Aarav"
                   />
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Rohan"
                   />
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Vikram"
                   />
                 </div>
                 <span className="font-medium">
@@ -1264,20 +1264,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
               <div className="flex pt-3 sm:pt-4 items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs text-white/80">
                 <div className="flex -space-x-2 overflow-hidden">
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Meera"
                   />
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Karan"
                   />
-                  <img
-                    className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-emerald-900 object-cover"
+                  <Avatar
+                    className="h-6 w-6 sm:h-7 sm:w-7 ring-2 ring-emerald-900"
                     src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80"
-                    alt="Traveler"
+                    name="Sid"
                   />
                 </div>
                 <span className="font-medium">

@@ -160,10 +160,11 @@ export const api = {
     });
   },
 
-  upload: async <T = any>(file: File) => {
+  upload: async <T = any>(file: File, scope?: 'upload' | 'vault') => {
     const formData = new FormData();
     formData.append('file', file);
-    return request<T>('/upload', {
+    const endpoint = scope ? `/upload?scope=${encodeURIComponent(scope)}` : '/upload';
+    return request<T>(endpoint, {
       method: 'POST',
       body: formData,
     });
@@ -614,14 +615,14 @@ export const vaultApi = {
     return res.data;
   },
 
-  uploadFile: async (file: File) => {
+  uploadFile: async (file: File, scope: 'upload' | 'vault' = 'upload') => {
     const res = await api.upload<{
       url: string;
       filename: string;
       originalName: string;
       mimetype: string;
       size: number;
-    }>(file);
+    }>(file, scope);
     return res.data;
   },
 

@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import { config } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { sendSuccess, sendError } from './utils/response.js';
+import { MediaAsset } from './models/MediaAsset.js';
 
 // Route imports
 import authRoutes from './routes/authRoutes.js';
@@ -90,8 +91,42 @@ export const createApp = (): Express => {
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser(config.cookieSecret));
 
-  // Serve static uploaded files
-  app.use('/uploads', express.static(config.uploadDir));
+  // Serve static uploaded files from disk first, falling back to persistent MongoDB storage
+  app.use(
+    '/uploads',
+    express.static(config.uploadDir, {
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
+    })
+  );
+
+  app.get('/uploads/:filename', async (req: Request, res: Response, next) => {
+    try {
+      const filename = (req.params.filename || '').trim();
+      if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+        sendError(res, 'Invalid filename format', 400);
+        return;
+      }
+
+      const asset = await MediaAsset.findOne({ filename }).select('mimetype data size');
+      if (!asset || !asset.data) {
+        sendError(res, 'Uploaded file not found', 404);
+        return;
+      }
+
+      res.setHeader('Content-Type', asset.mimetype || 'application/octet-stream');
+      res.setHeader('Content-Length', String(asset.size || asset.data.length));
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).send(asset.data);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   // Root endpoint for platform readiness / Render default health checks
   app.get('/', (req: Request, res: Response) => {

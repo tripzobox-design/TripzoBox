@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Star, Wallet, Calendar, Heart } from 'lucide-react';
 import { Destination } from '../../types';
+import { SafeImage } from '../common/SafeImage';
 
 export interface DestinationCardProps {
   destination: Destination;
@@ -76,9 +77,10 @@ export const DestinationCard: React.FC<DestinationCardProps> = ({
     >
       {/* 1. Cover Image with Badge and Heart */}
       <div className="relative w-full aspect-[16/10] overflow-hidden bg-gray-100">
-        <img
+        <SafeImage
           src={destination.imageUrl}
           alt={destination.name}
+          containerClassName="w-full h-full"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
         />

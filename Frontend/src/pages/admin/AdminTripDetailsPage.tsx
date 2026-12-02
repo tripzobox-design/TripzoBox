@@ -21,6 +21,8 @@ import { adminApi } from '../../lib/adminApi';
 import { Trip } from '../../types';
 import { AdminConfirmModal } from '../../components/admin/AdminConfirmModal';
 import { AdminTableSkeleton } from '../../components/admin/AdminEmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
+import { Avatar } from '../../components/ui/Avatar';
 
 export const AdminTripDetailsPage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
@@ -125,9 +127,10 @@ export const AdminTripDetailsPage: React.FC = () => {
       {/* Hero Banner */}
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-subtle">
         <div className="relative h-64 sm:h-72 w-full bg-slate-900">
-          <img
+          <SafeImage
             src={trip.coverImageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'}
-            alt=""
+            alt={trip.name}
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover opacity-80"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
@@ -194,10 +197,11 @@ export const AdminTripDetailsPage: React.FC = () => {
             <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Trip Leader</span>
               <div className="flex items-center gap-3">
-                <img
-                  src={trip.leader?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}
-                  alt=""
-                  className="w-12 h-12 rounded-full object-cover ring-2 ring-emerald-500/20"
+                <Avatar
+                  src={trip.leader?.avatarUrl}
+                  name={trip.leader?.name || 'Leader'}
+                  size="md"
+                  className="w-12 h-12 ring-2 ring-emerald-500/20 shrink-0"
                 />
                 <div>
                   <Link to={`/admin/users/${trip.leader?.id}`} className="text-sm font-bold text-slate-900 hover:text-emerald-700">
@@ -224,7 +228,7 @@ export const AdminTripDetailsPage: React.FC = () => {
                   trip.members.map((m) => (
                     <div key={m.id} className="flex items-center justify-between text-xs py-1">
                       <div className="flex items-center gap-2">
-                        <img src={m.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover" />
+                        <Avatar src={m.avatarUrl} name={m.name || 'M'} size="xs" className="w-6 h-6 text-[10px] shrink-0" />
                         <span className="font-semibold text-slate-800">{m.name}</span>
                       </div>
                       <span className="text-[10px] text-slate-400">{m.city || 'Confirmed'}</span>

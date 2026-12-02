@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 const offlineShell: Plugin = {
   name: 'tripzobox-offline-shell',
   generateBundle(_options, bundle) {
-    const files = ['/index.html', '/', '/logo-horizontal.png', '/logo-icon.png', ...Object.keys(bundle).filter((name) => /\.(js|css|woff2?|png|svg|webp)$/.test(name)).map((name) => '/' + name)];
+    const files = ['/index.html', '/', '/favicon.png', '/logo.png', '/logo-horizontal.png', '/logo-icon.png', ...Object.keys(bundle).filter((name) => /\.(js|css|woff2?|png|svg|webp)$/.test(name)).map((name) => '/' + name)];
     const cacheName = 'tripzobox-shell-' + Object.keys(bundle).filter((name) => name.endsWith('.js')).join('-');
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
 const CACHE = ${JSON.stringify(cacheName)};
@@ -16,6 +16,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match('/index.html').then(response => response || new Response('Open Tripzobox online once to enable offline access.', {status: 503}))));
   } else if (FILES.includes(url.pathname)) {

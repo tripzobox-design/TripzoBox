@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { authApi, vaultApi } from '../lib/api';
+import { authApi } from '../lib/api';
+import { uploadMediaFile } from '../lib/media';
+import { Avatar } from '../components/ui/Avatar';
 import { SEO } from '../components/common/SEO';
 
 export const OnboardingPage: React.FC = () => {
@@ -35,17 +37,15 @@ export const OnboardingPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const res = await vaultApi.uploadFile(file);
-      if (res?.url) {
-        setAvatarUrl(res.url);
+      const uploadedUrl = await uploadMediaFile(file);
+      if (uploadedUrl) {
+        setAvatarUrl(uploadedUrl);
         success('Avatar updated successfully!');
       }
     } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setAvatarUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      error('Failed to upload avatar. Please try again.');
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -131,13 +131,12 @@ export const OnboardingPage: React.FC = () => {
           {/* Avatar Section */}
           <div className="flex flex-col items-center gap-2">
             <div className="relative group">
-              <div className="w-20 h-20 rounded-full overflow-hidden bg-emerald-100 border-2 border-primary/40 flex items-center justify-center shadow-subtle">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={name || 'User'} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="font-bold text-2xl text-primary">{(name || 'U').charAt(0).toUpperCase()}</span>
-                )}
-              </div>
+              <Avatar
+                src={avatarUrl}
+                name={name || 'U'}
+                size="xl"
+                className="w-20 h-20 border-2 border-primary/40 shadow-subtle"
+              />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
