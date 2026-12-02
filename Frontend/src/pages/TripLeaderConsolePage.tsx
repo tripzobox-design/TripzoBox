@@ -36,6 +36,7 @@ import { Avatar } from '../components/ui/Avatar';
 import { ReportModal } from '../components/safety/ReportModal';
 import { EditTripModal } from '../components/feature/EditTripModal';
 import { DeleteTripModal } from '../components/feature/DeleteTripModal';
+import { sanitizeItinerary } from '../lib/itinerary';
 
 export const TripLeaderConsolePage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
@@ -210,13 +211,7 @@ export const TripLeaderConsolePage: React.FC = () => {
   };
 
   const handleSaveItinerary = async () => {
-    const cleaned = consoleItinerary
-      .map((d, idx) => ({
-        day: idx + 1,
-        title: d.title.trim() || `Day ${idx + 1} Activities`,
-        desc: d.desc.trim(),
-      }))
-      .filter((d) => d.title || d.desc);
+    const cleaned = sanitizeItinerary(consoleItinerary);
 
     setIsSavingItinerary(true);
     try {

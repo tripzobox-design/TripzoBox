@@ -33,6 +33,7 @@ import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { uploadMediaFile } from '../lib/media';
+import { sanitizeItinerary } from '../lib/itinerary';
 import { SafeImage } from '../components/common/SafeImage';
 
 type CreateTripStep = 1 | 2 | 3;
@@ -81,7 +82,7 @@ export const CreateTripPage: React.FC = () => {
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
-  const [itinerary, setItinerary] = useState<ItineraryItem[]>([]);
+  const [itinerary, setItinerary] = useState<ItineraryItem[]>([{ day: 1, title: '', desc: '' }]);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
 
   // Validation errors
@@ -266,7 +267,7 @@ export const CreateTripPage: React.FC = () => {
         difficulty: 'medium',
         coverImageUrl,
         galleryImages: photos,
-        itinerary,
+        itinerary: sanitizeItinerary(itinerary),
       });
 
       if (!created || !created.id) {
@@ -341,6 +342,7 @@ export const CreateTripPage: React.FC = () => {
         difficulty: 'easy',
         coverImageUrl,
         galleryImages: photos,
+        itinerary: sanitizeItinerary(itinerary),
       });
       success('Trip draft saved in your private vault.', 'Draft Saved');
       navigate('/app/trips');
@@ -1122,21 +1124,42 @@ export const CreateTripPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Itinerary (optional) */}
             {/* Itinerary */}
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <label className="text-xs font-semibold text-gray-700">
                   Day-by-Day Plan <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={handleAddDay}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Day</span>
-                </button>
+                <div className="flex items-center gap-3">
+                  {calculateDurationDays(startDate, endDate) > 1 &&
+                    itinerary.length < calculateDurationDays(startDate, endDate) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetDays = calculateDurationDays(startDate, endDate);
+                          setItinerary((prev) => {
+                            const next = [...prev];
+                            while (next.length < targetDays) {
+                              next.push({ day: next.length + 1, title: '', desc: '' });
+                            }
+                            return next;
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Add all {calculateDurationDays(startDate, endDate)} days</span>
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    onClick={handleAddDay}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Day</span>
+                  </button>
+                </div>
               </div>
 
               {itinerary.length === 0 ? (

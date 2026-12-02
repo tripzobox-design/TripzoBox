@@ -15,6 +15,7 @@ import { Trip } from '../../types';
 import { useTrips } from '../../context/TripsContext';
 import { useToast } from '../../context/ToastContext';
 import { uploadMediaFile, resolveImageUrl } from '../../lib/media';
+import { sanitizeItinerary, ItineraryDayInput } from '../../lib/itinerary';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { SafeImage } from '../common/SafeImage';
@@ -65,6 +66,11 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
   const [roomType, setRoomType] = useState<'public' | 'private'>(trip.roomType || 'public');
   const [description, setDescription] = useState(trip.description || '');
   const [preferences, setPreferences] = useState<string[]>(trip.preferences || []);
+  const [itineraryDays, setItineraryDays] = useState<ItineraryDayInput[]>(
+    Array.isArray(trip.itinerary) && trip.itinerary.length > 0
+      ? trip.itinerary.map((d, idx) => ({ day: idx + 1, title: d.title || '', desc: d.desc || '' }))
+      : []
+  );
   const [photos, setPhotos] = useState<string[]>([]);
   const [coverUrl, setCoverUrl] = useState('');
   const [customPhotoUrl, setCustomPhotoUrl] = useState('');
@@ -85,6 +91,15 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
     setRoomType(trip.roomType || 'public');
     setDescription(trip.description || '');
     setPreferences(Array.isArray(trip.preferences) ? trip.preferences : []);
+    setItineraryDays(
+      Array.isArray(trip.itinerary) && trip.itinerary.length > 0
+        ? trip.itinerary.map((d, idx) => ({
+            day: idx + 1,
+            title: d.title || '',
+            desc: d.desc || '',
+          }))
+        : []
+    );
 
     const existingPhotos = Array.from(
       new Set([trip.coverImageUrl, ...(trip.galleryImages || [])].filter(Boolean))
@@ -173,6 +188,8 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       ? Array.from(new Set([activeCover, ...photos]))
       : [...photos];
 
+    const cleanedItinerary = sanitizeItinerary(itineraryDays);
+
     const updates: Partial<Trip> = {
       name: name.trim(),
       destination: destination.trim(),
@@ -189,6 +206,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       highlights: preferences,
       coverImageUrl: activeCover,
       galleryImages: orderedGallery,
+      itinerary: cleanedItinerary,
     };
 
     setIsSaving(true);
@@ -493,6 +511,91 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
             onChange={(e) => setDescription(e.target.value)}
             className="w-full text-sm border border-border rounded-xl p-3 outline-none focus:border-primary resize-y"
           />
+        </div>
+
+        {/* Day-by-Day Plan Editor */}
+        <div className="p-4 rounded-2xl bg-light-bg/60 border border-border space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-text">
+                Day-by-Day Plan ({itineraryDays.length})
+              </h4>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                Write your exact daily itinerary for travellers.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setItineraryDays((prev) => [
+                  ...prev,
+                  { day: prev.length + 1, title: '', desc: '' },
+                ])
+              }
+              icon={<Plus className="w-3.5 h-3.5" />}
+              className="text-xs shrink-0"
+            >
+              Add Day
+            </Button>
+          </div>
+
+          {itineraryDays.length === 0 ? (
+            <p className="text-xs text-text-muted bg-white border border-dashed border-border rounded-xl p-3 text-center">
+              No days added yet. Click <strong>Add Day</strong> to write your Day-by-Day Plan.
+            </p>
+          ) : (
+            <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              {itineraryDays.map((dayItem, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl bg-white border border-border space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-primary">Day {idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setItineraryDays((prev) =>
+                          prev
+                            .filter((_, i) => i !== idx)
+                            .map((d, i) => ({ ...d, day: i + 1 }))
+                        )
+                      }
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={dayItem.title}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setItineraryDays((prev) =>
+                        prev.map((d, i) => (i === idx ? { ...d, title: value } : d))
+                      );
+                    }}
+                    placeholder={`Day ${idx + 1} title (e.g. Covai to Ooty Resort)`}
+                    className="w-full text-xs font-semibold border border-border rounded-lg px-2.5 py-1.5 outline-none focus:border-primary"
+                  />
+                  <textarea
+                    rows={2}
+                    value={dayItem.desc}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setItineraryDays((prev) =>
+                        prev.map((d, i) => (i === idx ? { ...d, desc: value } : d))
+                      );
+                    }}
+                    placeholder="Planned stops, activities, and timings..."
+                    className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 outline-none focus:border-primary resize-y"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Interests / Preferences */}

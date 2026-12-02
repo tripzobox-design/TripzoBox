@@ -3,6 +3,7 @@ import { Trip } from '../types';
 import { useAuth } from './AuthContext';
 import { tripsApi } from '../lib/api';
 import { safeStorage } from '../lib/storage';
+import { sanitizeItinerary } from '../lib/itinerary';
 
 interface TripsContextType {
   trips: Trip[];
@@ -187,31 +188,7 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       roomCode,
       compatibilityScore: 98,
       pendingJoinRequests: [],
-      itinerary:
-        tripData.itinerary && tripData.itinerary.length > 0
-          ? tripData.itinerary
-          : [
-              {
-                day: 1,
-                title: 'Arrival & Squad Welcome Meetup',
-                desc: `Meet up with fellow travellers in ${tripData.startCity || 'base hub'}. Evening icebreaker dinner and route briefing with Trip Leader.`,
-              },
-              {
-                day: 2,
-                title: 'Scenic Exploration & Trails',
-                desc: `Full day adventure exploring top attractions, local viewpoints, and photography stops across ${tripData.destination}.`,
-              },
-              {
-                day: 3,
-                title: 'Culture, Local Delights & Sunset',
-                desc: 'Immersive village walk, traditional lunch, and sunset viewpoint celebration.',
-              },
-              {
-                day: 4,
-                title: 'Farewell & Memory Exchange',
-                desc: 'Shared group breakfast, contact exchange, and return journey.',
-              },
-            ],
+      itinerary: sanitizeItinerary(tripData.itinerary),
       chatMessages: [
         {
           id: 'm_welcome',

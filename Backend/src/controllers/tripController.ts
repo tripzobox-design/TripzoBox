@@ -470,6 +470,23 @@ export const joinTripByRoomCode = async (
   }
 };
 
+const sanitizeItinerary = (raw: unknown) => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item: any) => ({
+      title: typeof item?.title === 'string' ? item.title.trim() : '',
+      desc: typeof item?.desc === 'string' ? item.desc.trim() : '',
+      ...(typeof item?.icon === 'string' && item.icon.trim() ? { icon: item.icon.trim() } : {}),
+    }))
+    .filter((item) => Boolean(item.title || item.desc))
+    .map((item, idx) => ({
+      day: idx + 1,
+      title: item.title || `Day ${idx + 1}`,
+      desc: item.desc,
+      ...(item.icon ? { icon: item.icon } : {}),
+    }));
+};
+
 export const createTrip = async (
   req: AuthRequest,
   res: Response,
@@ -503,33 +520,7 @@ export const createTrip = async (
         ? body.durationDays
         : 1;
 
-    const defaultItinerary = [
-      {
-        day: 1,
-        title: 'Arrival & Squad Welcome Meetup',
-        desc: `Meet up with fellow travellers in ${body.startCity || 'base hub'}. Evening icebreaker dinner and route briefing with Trip Leader.`,
-      },
-      {
-        day: 2,
-        title: 'Scenic Exploration & Trails',
-        desc: `Full day adventure exploring top attractions, local viewpoints, and photography stops across ${body.destination || 'destination'}.`,
-      },
-      {
-        day: 3,
-        title: 'Culture, Local Delights & Sunset',
-        desc: 'Immersive village walk, traditional lunch, and sunset viewpoint celebration.',
-      },
-      {
-        day: 4,
-        title: 'Farewell & Memory Exchange',
-        desc: 'Shared group breakfast, contact exchange, and return journey.',
-      },
-    ];
-
-    const itinerary =
-      Array.isArray(body.itinerary) && body.itinerary.length > 0
-        ? body.itinerary
-        : defaultItinerary;
+    const itinerary = sanitizeItinerary(body.itinerary);
 
     const newTrip = new Trip({
       ...body,
@@ -694,7 +685,7 @@ export const updateTrip = async (
       trip.languages = body.languages.map((l: unknown) => String(l).trim()).filter(Boolean);
     }
     if (Array.isArray(body.itinerary)) {
-      trip.itinerary = body.itinerary;
+      trip.itinerary = sanitizeItinerary(body.itinerary);
     }
     if (body.contactInformation && typeof body.contactInformation === 'object') {
       (trip as any).contactInformation = {

@@ -159,4 +159,68 @@ describe('TripzoBox Trip Editing & Photo Management Tests', () => {
     const afterDelGet = await request(app).get(`/api/v1/trips/${tripId}`);
     expect(afterDelGet.status).toBe(404);
   });
+
+  it('preserves user custom day-by-day itinerary without overwriting with fake boilerplate', async () => {
+    const emptyPlanRes = await request(app)
+      .post('/api/v1/trips')
+      .set('Authorization', `Bearer ${leaderToken}`)
+      .send({
+        name: 'Ooty Unplanned',
+        destination: 'Kotagiri',
+        startCity: 'Covai',
+        startDate: '2 Dec 2026',
+        endDate: '6 Dec 2026',
+        durationDays: 5,
+        budgetPerPerson: 7500,
+        tripType: 'group',
+        maxMembers: 6,
+        description: 'No preset itinerary yet.',
+        itinerary: [],
+      });
+    expect(emptyPlanRes.status).toBe(201);
+    createdTripIds.push(emptyPlanRes.body.data.id);
+    expect(emptyPlanRes.body.data.itinerary).toEqual([]);
+
+    const customPlanRes = await request(app)
+      .post('/api/v1/trips')
+      .set('Authorization', `Bearer ${leaderToken}`)
+      .send({
+        name: 'Covai to Kotagiri Custom Plan',
+        destination: 'Kotagiri',
+        startCity: 'Covai',
+        startDate: '2 Dec 2026',
+        endDate: '6 Dec 2026',
+        durationDays: 5,
+        budgetPerPerson: 7500,
+        tripType: 'group',
+        maxMembers: 6,
+        description: 'Custom 5 day plan.',
+        itinerary: [
+          { day: 1, title: 'Covai Pickup to Ooty', desc: 'Resort check-in & Botanical Garden' },
+          { day: 2, title: '', desc: 'Pykara Falls and Doddabetta viewpoint' },
+          { day: 3, title: '   ', desc: '' },
+          { day: 4, title: 'Kotagiri Tea Estates', desc: 'Catherine Falls trek & Kodanad View' },
+        ],
+      });
+    expect(customPlanRes.status).toBe(201);
+    const customId = customPlanRes.body.data.id as string;
+    createdTripIds.push(customId);
+
+    expect(customPlanRes.body.data.itinerary).toHaveLength(3);
+    expect(customPlanRes.body.data.itinerary[0]).toMatchObject({
+      day: 1,
+      title: 'Covai Pickup to Ooty',
+      desc: 'Resort check-in & Botanical Garden',
+    });
+    expect(customPlanRes.body.data.itinerary[1]).toMatchObject({
+      day: 2,
+      title: 'Day 2',
+      desc: 'Pykara Falls and Doddabetta viewpoint',
+    });
+    expect(customPlanRes.body.data.itinerary[2]).toMatchObject({
+      day: 3,
+      title: 'Kotagiri Tea Estates',
+      desc: 'Catherine Falls trek & Kodanad View',
+    });
+  });
 });

@@ -58,6 +58,7 @@ import { safetyApi, reviewsApi, tripsApi } from '../lib/api';
 import { EcommerceImageGallery } from '../components/common/EcommerceImageGallery';
 import { EditTripModal } from '../components/feature/EditTripModal';
 import { DeleteTripModal } from '../components/feature/DeleteTripModal';
+import { sanitizeItinerary } from '../lib/itinerary';
 
 export const TripDetailsPage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
@@ -228,17 +229,13 @@ export const TripDetailsPage: React.FC = () => {
 
   const handleSaveItinerary = async () => {
     if (!trip) return;
-    const cleaned = editingDays
-      .map((d, idx) => ({
-        day: idx + 1,
-        title: d.title.trim() || `Day ${idx + 1} Activities`,
-        desc: d.desc.trim(),
-      }))
-      .filter((d) => d.title || d.desc);
+    const cleaned = sanitizeItinerary(editingDays);
 
     setIsSavingItinerary(true);
     try {
       await updateTripDetails(trip.id, { itinerary: cleaned });
+      await refreshTrips();
+      setRemoteTrip((prev) => (prev ? { ...prev, itinerary: cleaned } : prev));
       success('Day-by-day plan updated successfully!', 'Itinerary Saved 🎉');
       setIsItineraryModalOpen(false);
     } catch {
