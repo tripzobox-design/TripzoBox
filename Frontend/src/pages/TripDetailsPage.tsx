@@ -480,7 +480,8 @@ export const TripDetailsPage: React.FC = () => {
               aria-label="Edit Trip"
             >
               <Pencil className="w-3.5 h-3.5 text-primary" />
-              <span>Edit Trip</span>
+              <span className="sm:hidden">Edit</span>
+              <span className="hidden sm:inline">Edit Trip</span>
             </button>
           )}
           <button
@@ -575,48 +576,52 @@ export const TripDetailsPage: React.FC = () => {
 
       {/* 2.5 TRIP LEADER ROOM CONTROL CENTER (Visible if current user is the Trip Leader) */}
       {isLeader && (
-        <div className="bg-gradient-to-r from-emerald-950 via-gray-900 to-emerald-900 text-white rounded-2xl p-5 sm:p-6 border border-emerald-700/40 shadow-xl space-y-5 animate-in fade-in slide-in-from-top-2 duration-300">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="space-y-2">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0"><Crown className="w-5 h-5" /></div>
-                <h3 className="min-w-0 flex-1 font-heading font-bold text-base sm:text-lg text-white leading-snug"><span className="sm:hidden">Trip Leader Console</span><span className="hidden sm:inline">Trip Leader Room Console</span></h3>
-                <span className="shrink-0 text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"><span className="sm:hidden">Host</span><span className="hidden sm:inline">Host Control</span></span>
+        <div className="bg-gradient-to-r from-emerald-950 via-gray-900 to-emerald-900 text-white rounded-2xl p-4 sm:p-6 border border-emerald-700/40 shadow-xl space-y-3.5 sm:space-y-5 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-white/10 pb-3 sm:pb-4">
+            <div className="space-y-1.5 sm:space-y-2">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0"><Crown className="w-4 h-4 sm:w-5 sm:h-5" /></div>
+                <h3 className="min-w-0 flex-1 font-heading font-bold text-sm sm:text-lg text-white leading-snug"><span className="sm:hidden">Trip Leader Console</span><span className="hidden sm:inline">Trip Leader Room Console</span></h3>
+                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 sm:py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"><span className="sm:hidden">Host</span><span className="hidden sm:inline">Host Control</span></span>
               </div>
-              <p className="text-xs text-gray-300 leading-relaxed">Manage join requests, room privacy, and companion approvals.</p>
+              <p className="text-[11px] sm:text-xs text-gray-300 leading-snug sm:leading-relaxed">Manage join requests, room privacy, and companion approvals.</p>
             </div>
-            {/* Room Type Toggle, Edit Trip & Room Code */}
-            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            {/* Room Type Toggle, Edit Trip, Delete Trip & Room Code */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
+                aria-label="Edit Trip & Photos"
                 onClick={() => setIsEditTripOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-emerald-950 shadow-2xs transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-emerald-950 border border-transparent shadow-2xs transition-all cursor-pointer whitespace-nowrap truncate"
               >
-                <Pencil className="w-3.5 h-3.5" />
-                Edit Trip & Photos
+                <Pencil className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Edit Trip</span>
+                <span className="hidden sm:inline">Edit Trip &amp; Photos</span>
               </button>
               <button
                 type="button"
+                aria-label="Delete Trip"
                 onClick={() => setIsDeleteTripOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/20 hover:bg-red-500/35 text-red-100 border border-red-400/40 transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-red-500/20 hover:bg-red-500/35 text-red-100 border border-red-400/40 transition-all cursor-pointer whitespace-nowrap truncate"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Trip
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Delete</span>
+                <span className="hidden sm:inline">Delete Trip</span>
               </button>
               <button
                 type="button"
                 onClick={() => setShowRoomTypeConfirm(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all cursor-pointer"
+                className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all cursor-pointer whitespace-nowrap truncate"
               >
                 {trip.roomType === 'private' ? (
                   <>
-                    <Lock className="w-3.5 h-3.5 text-amber-300" />
-                    <span><span className="sm:hidden">Private room</span><span className="hidden sm:inline">Private Room (Click to make Public)</span></span>
+                    <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate"><span className="sm:hidden">Private</span><span className="hidden sm:inline">Private Room (Click to make Public)</span></span>
                   </>
                 ) : (
                   <>
-                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                    <span><span className="sm:hidden">Public space</span><span className="hidden sm:inline">Public Space (Click to make Private)</span></span>
+                    <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate"><span className="sm:hidden">Public</span><span className="hidden sm:inline">Public Space (Click to make Private)</span></span>
                   </>
                 )}
               </button>
@@ -629,10 +634,10 @@ export const TripDetailsPage: React.FC = () => {
                   );
                   success(`Room code #${trip.roomCode || 'ROOM'} & link copied to clipboard!`);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-transparent transition-all shadow-xs cursor-pointer whitespace-nowrap truncate"
               >
-                <Copy className="w-3.5 h-3.5" />
-                <span><span className="hidden sm:inline">Room Code: </span>{trip.roomCode || 'ROOM-8492'}</span>
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate"><span className="hidden sm:inline">Room Code: </span>{trip.roomCode || 'ROOM-8492'}</span>
               </button>
             </div>
           </div>

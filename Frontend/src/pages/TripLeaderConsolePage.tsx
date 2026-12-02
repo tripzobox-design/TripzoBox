@@ -318,26 +318,30 @@ export const TripLeaderConsolePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             type="button"
+            aria-label="Edit Trip & Photos"
             onClick={() => setIsEditTripOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-semibold text-center transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border border-transparent bg-primary hover:bg-primary/90 text-white text-[11px] sm:text-xs font-semibold text-center transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
           >
-            <Pencil className="w-3.5 h-3.5" />
-            Edit Trip & Photos
+            <Pencil className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Edit Trip</span>
+            <span className="hidden sm:inline">Edit Trip &amp; Photos</span>
           </button>
           <button
             type="button"
+            aria-label="Delete Trip"
             onClick={() => setIsDeleteTripOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold text-center transition-colors shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-[11px] sm:text-xs font-semibold text-center transition-colors shrink-0 cursor-pointer whitespace-nowrap"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            Delete Trip
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Delete</span>
+            <span className="hidden sm:inline">Delete Trip</span>
           </button>
           <Link
             to={`/app/trips/${trip.id}`}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold text-center transition-colors shrink-0"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold text-center transition-colors shrink-0"
           >
             View Trip
           </Link>
