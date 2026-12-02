@@ -40,7 +40,7 @@ const DestinationSchema = new Schema<IDestination>(
       required: true,
       index: true,
     },
-    imageUrl: { type: String, required: true },
+    imageUrl: { type: String, default: '' },
     galleryImages: { type: [String], default: [] },
     shortDescription: { type: String, required: true },
     longDescription: { type: String },

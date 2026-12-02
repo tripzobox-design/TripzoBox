@@ -153,6 +153,13 @@ export const api = {
     });
   },
 
+  patch: <T = any>(endpoint: string, data?: any) => {
+    return request<T>(endpoint, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
   delete: <T = any>(endpoint: string, data?: any) => {
     return request<T>(endpoint, {
       method: 'DELETE',
@@ -418,6 +425,11 @@ export const destinationsApi = {
 
   createDestination: async (data: any) => {
     const res = await api.post('/destinations', data);
+    return res.data;
+  },
+
+  updateVisibility: async (id: string, isPublic: boolean) => {
+    const res = await api.patch(`/destinations/${encodeURIComponent(id)}/visibility`, { isPublic });
     return res.data;
   },
 };

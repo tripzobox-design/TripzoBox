@@ -4,7 +4,7 @@ import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
 
 export const getDestinations = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
@@ -12,13 +12,16 @@ export const getDestinations = async (
     const { category, search, q, sortBy = 'popular', page = '1', limit = '12' } =
       req.query as Record<string, string>;
 
-    const query: any = { isPublic: true };
+    const query: any = req.user
+      ? { $or: [{ isPublic: true }, { 'createdBy.id': req.user.id }] }
+      : { isPublic: true };
 
     if (category && category !== 'All') {
+      query.$and = query.$and || [];
       if (category === 'Hidden Spots') {
-        query.$or = [{ isHiddenSpot: true }, { category: 'Hidden Spots' }];
+        query.$and.push({ $or: [{ isHiddenSpot: true }, { category: 'Hidden Spots' }] });
       } else {
-        query.category = category;
+        query.$and.push({ category });
       }
     }
 
@@ -62,7 +65,7 @@ export const getDestinations = async (
 };
 
 export const getDestinationBySlug = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
@@ -74,6 +77,11 @@ export const getDestinationBySlug = async (
 
     if (!destination) {
       sendError(res, 'Destination not found', 404);
+      return;
+    }
+
+    if (destination.isPublic === false && (!req.user || destination.createdBy?.id !== req.user.id)) {
+      sendError(res, 'This place is currently private', 403);
       return;
     }
 
@@ -89,30 +97,102 @@ export const createDestination = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const body = req.body;
+    if (!req.user) {
+      sendError(res, 'Authentication required', 401);
+      return;
+    }
+
+    const body = req.body || {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const shortDescription =
+      typeof body.shortDescription === 'string' ? body.shortDescription.trim() : '';
+    const state =
+      typeof body.state === 'string' && body.state.trim() ? body.state.trim() : 'India';
+
+    if (!name) {
+      sendError(res, 'Place name is required', 400);
+      return;
+    }
+    if (!shortDescription) {
+      sendError(res, 'Short description is required', 400);
+      return;
+    }
+
     const timestamp = Date.now();
-    const cleanName = body.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)+/g, '') || `spot-${timestamp}`;
+    const cleanName =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') || `spot-${timestamp}`;
     const slug = `${cleanName}-${timestamp.toString().slice(-4)}`;
 
+    const gallery = Array.isArray(body.galleryImages)
+      ? body.galleryImages.filter((u: unknown) => typeof u === 'string' && u.trim().length > 0)
+      : [];
+    const primaryImage =
+      (typeof body.imageUrl === 'string' && body.imageUrl.trim()) || gallery[0] || '';
+
+    const category = body.category || 'Hidden Spots';
     const newDest = new Destination({
       ...body,
+      name,
+      state,
+      shortDescription,
+      longDescription:
+        (typeof body.longDescription === 'string' && body.longDescription.trim()) ||
+        shortDescription,
+      category,
+      imageUrl: primaryImage,
+      galleryImages: primaryImage ? Array.from(new Set([primaryImage, ...gallery])) : gallery,
+      isHiddenSpot: Boolean(body.isHiddenSpot || category === 'Hidden Spots'),
       id: `dest_${timestamp}`,
       slug,
       isPublic: body.isPublic !== false,
-      createdBy: req.user
-        ? {
-            id: req.user.id,
-            name: req.user.name,
-            avatarUrl: req.user.avatarUrl,
-          }
-        : undefined,
+      createdBy: {
+        id: req.user.id,
+        name: req.user.name,
+        avatarUrl: req.user.avatarUrl,
+      },
     });
 
     await newDest.save();
     sendSuccess(res, newDest, 'Destination added successfully', 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateDestinationVisibility = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      sendError(res, 'Authentication required', 401);
+      return;
+    }
+
+    const { id } = req.params;
+    const destination = await Destination.findOne({ $or: [{ id }, { slug: id }] });
+    if (!destination) {
+      sendError(res, 'Destination not found', 404);
+      return;
+    }
+
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    if (destination.createdBy?.id !== req.user.id && !isAdmin) {
+      sendError(res, 'Only the creator can update visibility for this place', 403);
+      return;
+    }
+
+    destination.isPublic = req.body?.isPublic !== false;
+    await destination.save();
+    sendSuccess(
+      res,
+      destination,
+      destination.isPublic ? 'Location published publicly!' : 'Location set to private'
+    );
   } catch (error) {
     next(error);
   }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,12 +10,16 @@ import {
   Share2,
   Check,
   Globe,
+  Lock,
+  Loader2,
   User,
 } from 'lucide-react';
 import { useDestinations } from '../context/DestinationsContext';
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { destinationsApi } from '../lib/api';
+import { Destination } from '../types';
 import { Button } from '../components/ui/Button';
 import { StoryCard } from '../components/feature/StoryCard';
 import { SEO } from '../components/common/SEO';
@@ -27,15 +31,57 @@ export const DestinationDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isInApp = location.pathname.startsWith('/app');
-  const { destinations } = useDestinations();
+  const { destinations, updateDestinationVisibility, upsertDestinationLocal } = useDestinations();
   const { stories } = useDiary();
-  const { isLoggedIn } = useAuth();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
+  const cachedDestination = destinations.find(
+    (d) => d.slug === destinationSlug || d.id === destinationSlug
+  );
+  const [fetchedDestination, setFetchedDestination] = useState<Destination | null>(null);
+  const [isLoadingDest, setIsLoadingDest] = useState(!cachedDestination);
+  const [isPublishingPublic, setIsPublishingPublic] = useState(false);
 
-  const destination = destinations.find((d) => d.slug === destinationSlug);
-
+  const destination = fetchedDestination || cachedDestination;
   const [activeImage, setActiveImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!destinationSlug) return;
+
+    setFetchedDestination(null);
+    setIsLoadingDest(
+      !destinations.some((d) => d.slug === destinationSlug || d.id === destinationSlug)
+    );
+
+    destinationsApi
+      .getDestinationBySlug(destinationSlug)
+      .then((serverDest) => {
+        if (!active || !serverDest) return;
+        setFetchedDestination(serverDest);
+        upsertDestinationLocal(serverDest);
+      })
+      .catch(() => {
+        // Keep cached entry if available
+      })
+      .finally(() => {
+        if (active) setIsLoadingDest(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [destinationSlug]);
+
+  if (isLoadingDest && !destination) {
+    return (
+      <div className="py-24 flex flex-col items-center justify-center gap-3 text-text-muted">
+        <Loader2 className="w-7 h-7 animate-spin text-primary" />
+        <p className="text-sm font-medium">Loading place details...</p>
+      </div>
+    );
+  }
 
   if (!destination) {
     return (
@@ -47,6 +93,21 @@ export const DestinationDetailPage: React.FC = () => {
       </div>
     );
   }
+
+  const isCreator = Boolean(user?.id && destination.createdBy?.id === user.id);
+
+  const handlePublishPublicly = async () => {
+    setIsPublishingPublic(true);
+    try {
+      const updated = await updateDestinationVisibility(destination.id || destination.slug, true);
+      if (updated) setFetchedDestination(updated);
+      showToast('Place published publicly on Explore!', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to publish place publicly.', 'error');
+    } finally {
+      setIsPublishingPublic(false);
+    }
+  };
 
   const currentHeroImage = activeImage || destination.imageUrl;
   const gallery = destination.galleryImages && destination.galleryImages.length > 0
@@ -115,11 +176,29 @@ export const DestinationDetailPage: React.FC = () => {
                 <span>Hidden Gem / Secret Spot</span>
               </span>
             )}
-            {destination.isPublic !== false && (
+            {destination.isPublic !== false ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 backdrop-blur-md text-emerald-300 text-xs font-bold border border-emerald-500/30">
                 <Globe className="w-3.5 h-3.5" />
                 <span>Public Community Place</span>
               </span>
+            ) : (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/80 backdrop-blur-md text-amber-200 text-xs font-bold border border-amber-400/40">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Private Draft</span>
+                </span>
+                {isCreator && (
+                  <button
+                    type="button"
+                    disabled={isPublishingPublic}
+                    onClick={handlePublishPublicly}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-subtle cursor-pointer disabled:opacity-60"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>{isPublishingPublic ? 'Publishing...' : 'Make Public'}</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

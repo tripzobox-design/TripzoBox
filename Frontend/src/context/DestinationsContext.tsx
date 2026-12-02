@@ -4,8 +4,10 @@ import { destinationsApi } from '../lib/api';
 
 interface DestinationsContextType {
   destinations: Destination[];
-  addDestination: (newDest: Omit<Destination, 'id' | 'slug'>) => Destination;
+  addDestination: (newDest: Omit<Destination, 'id' | 'slug'>) => Promise<Destination>;
+  updateDestinationVisibility: (id: string, isPublic: boolean) => Promise<Destination>;
   getDestinationBySlug: (slug: string) => Destination | undefined;
+  upsertDestinationLocal: (dest: Destination) => void;
 }
 
 const STORAGE_KEY = 'tripzobox_user_destinations';
@@ -39,42 +41,43 @@ export const DestinationsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       .catch(() => {});
   }, []);
 
-  const addDestination = (newDestData: Omit<Destination, 'id' | 'slug'>): Destination => {
-    const timestamp = Date.now();
-    const cleanName =
-      newDestData.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)+/g, '') || `spot-${timestamp}`;
-    const slug = `${cleanName}-${timestamp.toString().slice(-4)}`;
-    const id = `dest_user_${timestamp}`;
+  const upsertDestinationLocal = (dest: Destination) => {
+    setDestinations((prev) => {
+      const exists = prev.some((d) => d.id === dest.id || d.slug === dest.slug);
+      const updated = exists
+        ? prev.map((d) => (d.id === dest.id || d.slug === dest.slug ? { ...d, ...dest } : d))
+        : [dest, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch (err) {
+        console.error('Failed to persist destinations cache:', err);
+      }
+      return updated;
+    });
+  };
 
-    const newDestination: Destination = {
+  const addDestination = async (newDestData: Omit<Destination, 'id' | 'slug'>): Promise<Destination> => {
+    const payload = {
       ...newDestData,
-      id,
-      slug,
       isPublic: newDestData.isPublic !== false,
       createdAt: newDestData.createdAt || new Date().toISOString(),
     };
 
-    setDestinations((prev) => {
-      const updated = [newDestination, ...prev];
-      try {
-        const savedRaw = localStorage.getItem(STORAGE_KEY);
-        const existingCustom = savedRaw ? JSON.parse(savedRaw) : [];
-        const nextCustom = [newDestination, ...existingCustom];
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCustom));
-      } catch (err) {
-        console.error('Failed to persist custom destination:', err);
-      }
-      return updated;
-    });
+    const created: Destination = await destinationsApi.createDestination(payload);
+    if (!created || !created.id) {
+      throw new Error('Server did not return created destination');
+    }
 
-    destinationsApi.createDestination(newDestination).catch((err) => {
-      console.warn('[DestinationsContext] Server sync failed:', err);
-    });
+    upsertDestinationLocal(created);
+    return created;
+  };
 
-    return newDestination;
+  const updateDestinationVisibility = async (id: string, isPublic: boolean): Promise<Destination> => {
+    const updated: Destination = await destinationsApi.updateVisibility(id, isPublic);
+    if (updated && updated.id) {
+      upsertDestinationLocal(updated);
+    }
+    return updated;
   };
 
   const getDestinationBySlug = (slug: string) => {
@@ -82,7 +85,15 @@ export const DestinationsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   return (
-    <DestinationsContext.Provider value={{ destinations, addDestination, getDestinationBySlug }}>
+    <DestinationsContext.Provider
+      value={{
+        destinations,
+        addDestination,
+        updateDestinationVisibility,
+        getDestinationBySlug,
+        upsertDestinationLocal,
+      }}
+    >
       {children}
     </DestinationsContext.Provider>
   );

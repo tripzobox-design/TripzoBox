@@ -41,7 +41,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
 
   // Form State
   const [name, setName] = useState('');
-  const [state, setState] = useState('');
+  const [state, setState] = useState('Kerala');
   const [customState, setCustomState] = useState('');
   const [category, setCategory] = useState<Destination['category']>('Hidden Spots');
   const [shortDescription, setShortDescription] = useState('');
@@ -153,9 +153,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
     setAttractions((prev) => prev.filter((t) => t !== tag));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const submitDestination = async (publishPublicOverride?: boolean) => {
     if (!isLoggedIn) {
       showToast('Please log in to create and share a place', 'error');
       navigate('/login?redirect=/explore/create');
@@ -172,24 +170,31 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
       return;
     }
 
+    const effectivePublic =
+      typeof publishPublicOverride === 'boolean' ? publishPublicOverride : isPublic;
+    if (typeof publishPublicOverride === 'boolean') {
+      setIsPublic(publishPublicOverride);
+    }
+
     setIsSubmitting(true);
 
     try {
-      const finalState = state === 'Other' ? (customState.trim() || 'India') : state;
-      const allGallery = [coverPhoto, ...galleryPhotos.filter((p) => p !== coverPhoto)];
+      const finalState = state === 'Other' ? (customState.trim() || 'India') : (state.trim() || 'Kerala');
+      const primaryCover = coverPhoto.trim() || galleryPhotos[0] || '';
+      const allGallery = [primaryCover, ...galleryPhotos.filter((p) => p && p !== primaryCover)].filter(Boolean);
 
-      const created = addDestination({
+      const created = await addDestination({
         name: name.trim(),
         state: finalState,
         category,
-        imageUrl: coverPhoto,
+        imageUrl: primaryCover,
         galleryImages: allGallery,
         shortDescription: shortDescription.trim(),
         longDescription: longDescription.trim() || shortDescription.trim(),
         bestTimeToVisit: formatBestTime(bestTimeFrom, bestTimeTo),
         topAttractions: attractions,
         isHiddenSpot: isHiddenSpot || category === 'Hidden Spots',
-        isPublic,
+        isPublic: effectivePublic,
         locationDetails: locationDetails.trim() || undefined,
         createdBy: {
           id: user?.id || 'guest_user',
@@ -199,15 +204,25 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
         createdAt: new Date().toISOString(),
       });
 
-      showToast('🎉 Location created and published publicly!', 'success');
+      showToast(
+        effectivePublic
+          ? 'Location created and published publicly!'
+          : 'Hidden place saved privately to your Explore view.',
+        'success'
+      );
       if (onCreated) onCreated(created);
-      else navigate(`/explore/${created.slug}`);
-    } catch (err) {
+      else navigate(isInApp ? `/app/explore/${created.slug}` : `/explore/${created.slug}`);
+    } catch (err: any) {
       console.error(err);
-      showToast('Failed to create location. Please try again.', 'error');
+      showToast(err?.message || 'Failed to create location. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitDestination();
   };
 
   const categories: Destination['category'][] = [
@@ -560,6 +575,48 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                 <span>3. Community Visibility & Attribution</span>
               </h3>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setIsPublic(true)}
+                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                    isPublic
+                      ? 'bg-emerald-50/80 border-primary ring-2 ring-primary/20'
+                      : 'bg-white border-border hover:border-gray-300'
+                  }`}
+                >
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${isPublic ? 'bg-primary text-white' : 'bg-light-bg text-text-muted'}`}>
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-heading font-bold text-sm text-text">Public on Explore</h4>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Visible to all travellers on Explore and Hidden Spots.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPublic(false)}
+                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                    !isPublic
+                      ? 'bg-amber-50/70 border-amber-500 ring-2 ring-amber-400/20'
+                      : 'bg-white border-border hover:border-gray-300'
+                  }`}
+                >
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${!isPublic ? 'bg-amber-600 text-white' : 'bg-light-bg text-text-muted'}`}>
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="font-heading font-bold text-sm text-text">Private Draft</h4>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Only visible to you until you publish it publicly.
+                    </p>
+                  </div>
+                </button>
+              </div>
+
               <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-50/70 border border-emerald-100">
                 <div className="flex items-start gap-3">
                   <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 mt-0.5">
@@ -578,11 +635,12 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                   type="checkbox"
                   checked={isPublic}
                   onChange={(e) => setIsPublic(e.target.checked)}
+                  aria-label="Publish Publicly for Community Discovery"
                   className="w-5 h-5 rounded text-primary border-gray-300 focus:ring-primary cursor-pointer shrink-0 ml-4"
                 />
               </div>
 
-              <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between text-xs text-text-muted">
+              <div className="mt-4 pt-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-text">Creator Attribution:</span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-bg border border-border font-medium text-text">
@@ -594,10 +652,57 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
               </div>
             </div>
 
+            {/* Bottom Form Post / Publish Operations Bar (always accessible at the end of the form) */}
+            <div className="bg-white rounded-2xl border border-emerald-200 p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="font-heading font-bold text-base text-text">
+                  Ready to Post Your {category === 'Hidden Spots' || isHiddenSpot ? 'Hidden Place' : 'Location'}?
+                </h4>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {isPublic
+                    ? 'Posting will make this location live and public in Explore right away.'
+                    : 'Currently set to Private Draft. Click "Post & Make Public" to share on Explore.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onCancel ? onCancel() : navigate(isInApp ? '/app/explore' : '/explore')}
+                  disabled={isSubmitting}
+                  className="text-xs text-text-muted hover:text-text"
+                >
+                  Cancel
+                </Button>
+                {!isPublic && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isSubmitting}
+                    onClick={() => void submitDestination(false)}
+                    className="text-xs font-semibold px-4 py-2.5"
+                  >
+                    Save Private Draft
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  disabled={isSubmitting}
+                  onClick={() => void submitDestination(true)}
+                  icon={<Sparkles className="w-4 h-4 text-accent" />}
+                  className="font-bold shadow-card hover:shadow-hover px-5 py-2.5"
+                >
+                  {isSubmitting ? 'Publishing...' : 'Post & Publish Publicly'}
+                </Button>
+              </div>
+            </div>
+
           </div>
 
           {/* RIGHT COLUMN: Photos & Action Sidebar (4 Columns) */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-6 lg:sticky lg:top-24">
+          <div className="lg:col-span-5 xl:col-span-4 space-y-6">
             
             {/* Photos & Visual Gallery */}
             <div className="bg-white rounded-2xl border border-border p-5 sm:p-6 shadow-card">
@@ -612,7 +717,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
               {/* Main Cover Photo Preview */}
               <div className="mb-4">
                 <span className="block text-xs font-bold text-text uppercase tracking-wider mb-2">
-                  Primary Cover Photo *
+                  Primary Cover Photo (Optional)
                 </span>
                 <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-gray-100 border border-border shadow-subtle group">
                   <SafeImage
@@ -757,7 +862,9 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                 <span>Ready to Share?</span>
               </h4>
               <p className="text-xs text-text-muted leading-relaxed">
-                Once published, your spot is unboxed on the public map and discoverable by community travellers.
+                {isPublic
+                  ? 'Once published, your spot is live in Explore and discoverable by community travellers.'
+                  : 'Save privately for now or publish publicly to share with everyone on Explore.'}
               </p>
 
               <div className="space-y-2.5 pt-1">
@@ -769,8 +876,25 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                   icon={<Sparkles className="w-4 h-4 text-accent" />}
                   className="w-full font-bold shadow-card hover:shadow-hover justify-center py-3"
                 >
-                  {isSubmitting ? 'Publishing Place...' : 'Publish Location & Place'}
+                  {isSubmitting
+                    ? 'Publishing Place...'
+                    : isPublic
+                      ? 'Publish Location & Place Publicly'
+                      : 'Save Place as Private Draft'}
                 </Button>
+
+                {!isPublic && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    disabled={isSubmitting}
+                    onClick={() => void submitDestination(true)}
+                    className="w-full font-bold justify-center py-2.5"
+                  >
+                    Post &amp; Make Public
+                  </Button>
+                )}
 
                 <Button
                   type="button"
