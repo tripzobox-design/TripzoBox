@@ -455,51 +455,53 @@ export const TripDetailsPage: React.FC = () => {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/30" />
 
-        {/* Top-left: Back button & Public Trip Badge (Matching Screen 4) */}
-        <div className="absolute top-5 left-5 flex items-center gap-2.5">
-          <Link
-            to={isInApp ? '/app/trips' : '/trips'}
-            className="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle"
-            aria-label="Back to Trips"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-700/90 text-white backdrop-blur-md shadow-xs">
-            <Globe className="w-3.5 h-3.5" />
-            <span>Public Trip</span>
-          </span>
-        </div>
+        {/* Top Hero Overlay Bar: Back + Status Badge & Leader/Share/Save Actions */}
+        <div className="absolute inset-x-3 sm:inset-x-5 top-3 sm:top-5 flex items-center justify-between gap-2 z-10">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <Link
+              to={isInApp ? '/app/trips' : '/trips'}
+              className="w-9 h-9 shrink-0 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle"
+              aria-label="Back to Trips"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-700/90 text-white backdrop-blur-md shadow-xs truncate min-w-0">
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden truncate">{trip.roomType === 'private' ? 'Private' : 'Public'}</span>
+              <span className="hidden sm:inline whitespace-nowrap">{trip.roomType === 'private' ? 'Private Room' : 'Public Trip'}</span>
+            </span>
+          </div>
 
-        {/* Top-right: Leader Edit, Share & Bookmark buttons */}
-        <div className="absolute top-5 right-5 flex items-center gap-2">
-          {isLeader && (
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {isLeader && (
+              <button
+                type="button"
+                onClick={() => setIsEditTripOpen(true)}
+                className="h-9 px-2.5 sm:px-3 rounded-full bg-white/95 hover:bg-white text-emerald-950 flex items-center gap-1.5 text-xs font-bold backdrop-blur-md transition-all shadow-subtle cursor-pointer"
+                aria-label="Edit Trip"
+              >
+                <Pencil className="w-3.5 h-3.5 text-primary" />
+                <span className="sm:hidden">Edit</span>
+                <span className="hidden sm:inline">Edit Trip</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setIsEditTripOpen(true)}
-              className="h-9 px-3 rounded-full bg-white/95 hover:bg-white text-emerald-950 flex items-center gap-1.5 text-xs font-bold backdrop-blur-md transition-all shadow-subtle cursor-pointer"
-              aria-label="Edit Trip"
+              onClick={handleShareClick}
+              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle cursor-pointer"
+              aria-label="Share Trip"
             >
-              <Pencil className="w-3.5 h-3.5 text-primary" />
-              <span className="sm:hidden">Edit</span>
-              <span className="hidden sm:inline">Edit Trip</span>
+              <Share2 className="w-4 h-4" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleShareClick}
-            className="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle cursor-pointer"
-            aria-label="Share Trip"
-          >
-            <Share2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleSaveTrip(trip.id)}
-            className="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle cursor-pointer"
-            aria-label="Save Trip"
-          >
-            <Heart className={`w-4 h-4 ${isSaved ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
-          </button>
+            <button
+              type="button"
+              onClick={() => toggleSaveTrip(trip.id)}
+              className="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center backdrop-blur-md transition-all shadow-subtle cursor-pointer"
+              aria-label="Save Trip"
+            >
+              <Heart className={`w-4 h-4 ${isSaved ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
+            </button>
+          </div>
         </div>
 
         {/* Bottom Banner Title & Destination Pin (Matching Screen 4) */}

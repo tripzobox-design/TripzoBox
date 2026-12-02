@@ -315,26 +315,26 @@ export const ExplorePage: React.FC = () => {
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-45% to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-65% sm:via-45% to-[#F4FAF7]/65 sm:to-transparent" />
 
-        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-12 lg:py-16">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
             {/* Left Content Area */}
             <div className="max-w-2xl text-left z-10">
-              <p className="text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1.5">
+              <p className="text-[11px] sm:text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1 sm:mb-1.5">
                 FIND YOUR NEXT FAVOURITE PLACE
               </p>
-              <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
+              <h1 className="font-heading font-extrabold text-2xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
                 Explore <span className="text-primary">destinations</span>
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed max-w-lg">
+              <p className="text-xs sm:text-sm text-gray-600 mt-1.5 sm:mt-2 leading-relaxed max-w-lg">
                 Discover beautiful places, hidden gems, and real travel experiences shared by
                 our community.
               </p>
 
               {/* Embedded Search Input with Action Button */}
-              <div className="mt-6 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-full p-1.5 sm:p-2 shadow-sm border border-gray-200/90 flex items-center gap-3 max-w-xl">
-                <Search className="w-5 h-5 text-gray-400 shrink-0 ml-3" />
+              <div className="mt-4 sm:mt-6 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-full p-1.5 sm:p-2 shadow-sm border border-gray-200/90 flex items-center gap-2 sm:gap-3 max-w-xl">
+                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 shrink-0 ml-2 sm:ml-3" />
                 <input
                   type="text"
                   aria-label="Search destinations"
@@ -350,7 +350,7 @@ export const ExplorePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="text-gray-400 hover:text-gray-600 p-1"
+                    className="text-gray-400 hover:text-gray-600 p-1.5 shrink-0"
                     aria-label="Clear search"
                   >
                     <X className="w-4 h-4" />
@@ -361,7 +361,7 @@ export const ExplorePage: React.FC = () => {
                   onClick={() => {
                     setVisibleCount(8);
                   }}
-                  className="bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm px-6 py-2.5 rounded-xl sm:rounded-full transition-all shadow-xs cursor-pointer shrink-0"
+                  className="bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl sm:rounded-full transition-all shadow-xs cursor-pointer shrink-0"
                 >
                   Search
                 </button>
@@ -467,7 +467,7 @@ export const ExplorePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleSelectCategory('All')}
-                        className="hover:text-emerald-950 p-0.5"
+                        className="hover:text-emerald-950 p-1.5 -mr-1 cursor-pointer"
                         aria-label="Remove category filter"
                       >
                         <X className="w-3 h-3" />
@@ -481,7 +481,7 @@ export const ExplorePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedState('All States')}
-                        className="hover:text-emerald-950 p-0.5"
+                        className="hover:text-emerald-950 p-1.5 -mr-1 cursor-pointer"
                         aria-label="Remove state filter"
                       >
                         <X className="w-3 h-3" />
@@ -495,7 +495,7 @@ export const ExplorePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setMinRating(0)}
-                        className="hover:text-emerald-950 p-0.5"
+                        className="hover:text-emerald-950 p-1.5 -mr-1 cursor-pointer"
                         aria-label="Remove rating filter"
                       >
                         <X className="w-3 h-3" />
@@ -517,7 +517,7 @@ export const ExplorePage: React.FC = () => {
             {/* Destination Cards Grid */}
             {displayedDestinations.length > 0 ? (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5">
+                <div className="grid grid-cols-1 min-[440px]:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
                   {displayedDestinations.map((destination) => (
                     <DestinationCard
                       key={destination.id}

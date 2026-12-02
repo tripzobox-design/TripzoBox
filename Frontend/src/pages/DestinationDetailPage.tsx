@@ -135,16 +135,16 @@ export const DestinationDetailPage: React.FC = () => {
         ogImage={destination.imageUrl}
       />
       {/* Back Link & Actions */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={isInApp ? '/app/explore' : '/explore'}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-primary transition-colors py-1"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
           <span>Back to All Destinations</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="ghost"
             size="sm"
@@ -159,32 +159,32 @@ export const DestinationDetailPage: React.FC = () => {
 
       {/* Main Hero & Visual Showcase */}
       <div className="space-y-3">
-        <div className="relative rounded-3xl overflow-hidden aspect-[21/9] min-h-[280px] max-h-[460px] w-full bg-text shadow-float">
+        <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden sm:aspect-[21/9] min-h-[240px] sm:min-h-[300px] sm:max-h-[460px] w-full bg-text shadow-float flex flex-col justify-between p-4 sm:p-8 lg:p-10">
           <SafeImage
             src={currentHeroImage}
             alt={destination.name}
-            containerClassName="w-full h-full"
+            containerClassName="absolute inset-0 w-full h-full"
             className="w-full h-full object-cover transition-all duration-500"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/25 pointer-events-none" />
 
           {/* Badges Top Left & Right */}
-          <div className="absolute top-4 left-4 sm:left-6 flex flex-wrap gap-2">
+          <div className="relative z-10 flex flex-wrap gap-2">
             {(destination.isHiddenSpot || destination.category === 'Hidden Spots') && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-accent text-xs font-bold border border-accent/30 shadow-subtle">
-                <Sparkles className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-accent text-[11px] sm:text-xs font-bold border border-accent/30 shadow-subtle">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>Hidden Gem / Secret Spot</span>
               </span>
             )}
             {destination.isPublic !== false ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 backdrop-blur-md text-emerald-300 text-xs font-bold border border-emerald-500/30">
-                <Globe className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-950/70 backdrop-blur-md text-emerald-300 text-[11px] sm:text-xs font-bold border border-emerald-500/30">
+                <Globe className="w-3.5 h-3.5 shrink-0" />
                 <span>Public Community Place</span>
               </span>
             ) : (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/80 backdrop-blur-md text-amber-200 text-xs font-bold border border-amber-400/40">
-                  <Lock className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-amber-950/80 backdrop-blur-md text-amber-200 text-[11px] sm:text-xs font-bold border border-amber-400/40">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
                   <span>Private Draft</span>
                 </span>
                 {isCreator && (
@@ -194,7 +194,7 @@ export const DestinationDetailPage: React.FC = () => {
                     onClick={handlePublishPublicly}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-subtle cursor-pointer disabled:opacity-60"
                   >
-                    <Globe className="w-3.5 h-3.5" />
+                    <Globe className="w-3.5 h-3.5 shrink-0" />
                     <span>{isPublishingPublic ? 'Publishing...' : 'Make Public'}</span>
                   </button>
                 )}
@@ -203,27 +203,27 @@ export const DestinationDetailPage: React.FC = () => {
           </div>
 
           {/* Hero Bottom Info */}
-          <div className="absolute bottom-6 left-6 sm:left-10 right-6 sm:right-10 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <span className="text-xs font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" />
+          <div className="relative z-10 mt-6 sm:mt-0 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 min-w-0">
+            <div className="min-w-0">
+              <span className="text-[11px] sm:text-xs font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
                 <span>{destination.state}, India</span>
               </span>
-              <h1 className="font-heading font-extrabold text-3xl sm:text-5xl text-white mt-1 drop-shadow-sm">
+              <h1 className="font-heading font-extrabold text-2xl sm:text-5xl text-white mt-1 drop-shadow-sm break-words">
                 {destination.name}
               </h1>
-              <p className="text-xs sm:text-sm text-gray-200 mt-1 max-w-2xl drop-shadow-sm">
+              <p className="text-xs sm:text-sm text-gray-200 mt-1 max-w-2xl drop-shadow-sm line-clamp-2 sm:line-clamp-none">
                 {destination.shortDescription}
               </p>
             </div>
 
             {destination.createdBy && (
-              <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 shrink-0">
+              <div className="self-start sm:self-auto flex items-center gap-2.5 px-3 sm:px-3.5 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/20 shrink-0">
                 <Avatar
                   src={destination.createdBy.avatarUrl}
                   name={destination.createdBy.name}
                   size="sm"
-                  className="w-8 h-8"
+                  className="w-7 h-7 sm:w-8 sm:h-8"
                 />
                 <div className="text-left text-xs">
                   <span className="text-gray-300 block text-[10px]">Created & Shared by</span>

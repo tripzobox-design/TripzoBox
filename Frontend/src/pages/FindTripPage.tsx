@@ -742,7 +742,7 @@ export const FindTripPage: React.FC = () => {
                     <label
                       key={style}
                       onClick={() => toggleTravelStyle(style)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-0.5 group"
+                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
                     >
                       <div
                         className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
@@ -788,7 +788,7 @@ export const FindTripPage: React.FC = () => {
                     <label
                       key={lang}
                       onClick={() => toggleLanguage(lang)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-0.5 group"
+                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
                     >
                       <div
                         className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
@@ -830,7 +830,7 @@ export const FindTripPage: React.FC = () => {
                     <label
                       key={gs.id}
                       onClick={() => toggleGroupSize(gs.id)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-0.5 group"
+                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
                     >
                       <div
                         className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
@@ -872,7 +872,7 @@ export const FindTripPage: React.FC = () => {
                     <label
                       key={inc.id}
                       onClick={() => toggleInclusion(inc.id)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-0.5 group"
+                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
                     >
                       <div
                         className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
@@ -1038,20 +1038,20 @@ export const FindTripPage: React.FC = () => {
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-45% to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-65% sm:via-45% to-[#F4FAF7]/65 sm:to-transparent" />
 
-        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-12 lg:py-16">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
             {/* Left Content Area */}
             <div className="max-w-2xl text-left z-10">
-              <p className="text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+              <p className="text-[11px] sm:text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1 sm:mb-1.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
                 FIND YOUR NEXT ADVENTURE
               </p>
-              <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
+              <h1 className="font-heading font-extrabold text-2xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
                 Join Amazing Trips
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed max-w-lg">
+              <p className="text-xs sm:text-sm text-gray-600 mt-1.5 sm:mt-2 leading-relaxed max-w-lg">
                 Meet like-minded travellers, explore new places and create unforgettable memories
                 together.
               </p>
@@ -1076,7 +1076,7 @@ export const FindTripPage: React.FC = () => {
           </div>
 
           {/* Unified Horizontal Search Bar inside Hero */}
-          <div className="mt-8 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl p-2.5 sm:p-3 shadow-md border border-gray-200/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
+          <div className="mt-4 sm:mt-8 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl p-2 sm:p-3 shadow-md border border-gray-200/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5 items-center">
             {/* Field 1: Destination */}
             <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl hover:bg-gray-50/80 transition-colors border-b sm:border-b-0 sm:border-r border-gray-200/60">
               <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -1186,10 +1186,10 @@ export const FindTripPage: React.FC = () => {
       {/* ========================================================================= */}
       {/* 2. SUB-HEADER TOOLBAR (Category Pills & Sort Dropdown) */}
       {/* ========================================================================= */}
-      <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-2">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
           {/* Left: Category Tab Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full pb-1 no-scrollbar">
             {CATEGORY_TABS.map((tab) => {
               const isSelected = activeCategoryTab === tab;
               return (
@@ -1197,7 +1197,7 @@ export const FindTripPage: React.FC = () => {
                   key={tab}
                   type="button"
                   onClick={() => setActiveCategoryTab(tab)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
                       ? 'bg-[#0D5A46] text-white shadow-xs'
                       : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
@@ -1210,7 +1210,7 @@ export const FindTripPage: React.FC = () => {
           </div>
 
           {/* Right: Actions (Mobile Filter Toggle + Create Trip Button + Sort by Dropdown) */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0 min-w-0">
             {/* Mobile Filter Toggle Button */}
             <button
               type="button"
@@ -1226,7 +1226,7 @@ export const FindTripPage: React.FC = () => {
               )}
             </button>
 
-            {/* Join Trip Button with Room Code (matching red circle in screenshot) */}
+            {/* Join Trip Button with Room Code */}
             <button
               type="button"
               onClick={() => {
@@ -1237,30 +1237,30 @@ export const FindTripPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100/90 active:scale-[0.98] text-[#0D5A46] border border-emerald-600/30 text-xs font-bold py-2 px-3 sm:px-3.5 rounded-full transition-all shadow-2xs hover:shadow-xs cursor-pointer whitespace-nowrap"
             >
               <DoorOpen className="w-3.5 h-3.5 text-[#0D5A46] stroke-[2.5]" />
-              <span className="hidden xs:inline">Join Trip</span>
-              <span className="xs:hidden">Join</span>
+              <span className="hidden min-[400px]:inline">Join Trip</span>
+              <span className="min-[400px]:hidden">Join</span>
             </button>
 
-            {/* Create Trip Button matching red circle in screenshot */}
+            {/* Create Trip Button */}
             <button
               type="button"
               onClick={handleCreateTrip}
               className="inline-flex items-center gap-1.5 bg-[#0D5A46] hover:bg-emerald-800 active:scale-[0.98] text-white text-xs font-bold py-2 px-3 sm:px-4 rounded-full transition-all shadow-xs hover:shadow-md cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span className="hidden xs:inline">Create Trip</span>
-              <span className="xs:hidden">Create</span>
+              <span className="hidden min-[400px]:inline">Create Trip</span>
+              <span className="min-[400px]:hidden">Create</span>
             </button>
 
             {/* Sort by Dropdown */}
-            <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 ml-auto sm:ml-0 shrink-0">
               <span className="text-gray-500 font-medium hidden sm:inline">Sort by:</span>
-              <div className="relative">
+              <div className="relative min-w-0">
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Sort trips by"
-                  className="appearance-none bg-white border border-gray-200/90 rounded-xl px-2.5 sm:px-3.5 py-1.5 pr-7 sm:pr-8 text-xs font-semibold text-gray-800 shadow-2xs hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                  className="max-w-[140px] sm:max-w-none appearance-none bg-white border border-gray-200/90 rounded-xl px-2.5 sm:px-3.5 py-2 pr-7 sm:pr-8 text-xs font-semibold text-gray-800 shadow-2xs hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer truncate"
                 >
                   <option value="newest">Newest</option>
                   <option value="price_asc">Price: Low to High</option>

@@ -118,7 +118,7 @@ export const LandingPage: React.FC = () => {
                 <span>{cmsHero?.badgeText || 'Next-Gen Travel Community'}</span>
               </div>
 
-              <h1 className="font-heading font-extrabold text-[36px] min-[380px]:text-[42px] sm:text-[52px] lg:text-[58px] xl:text-[64px] text-white tracking-tight leading-[1.08] drop-shadow-sm">
+              <h1 className="font-heading font-extrabold text-[30px] min-[380px]:text-[36px] sm:text-[52px] lg:text-[58px] xl:text-[64px] text-white tracking-tight leading-[1.1] drop-shadow-sm">
                 <span className="block text-white">{cmsHero?.headingLine1 || 'Your Journey.'}</span>
                 <span className="block text-white">
                   {cmsHero?.headingLine2 || (
@@ -165,16 +165,16 @@ export const LandingPage: React.FC = () => {
 
               {/* Social Proof Tags with Divider */}
               <div className="mt-4 lg:mt-8 pt-3 lg:pt-6 border-t border-white/20 grid grid-cols-3 lg:flex lg:flex-wrap items-start lg:items-center gap-2 lg:gap-6 text-xs text-gray-200">
-                <span className="flex items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span className="flex items-start sm:items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                   <span>Verified Identity Trips</span>
                 </span>
-                <span className="flex items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
-                  <Shield className="w-4 h-4 text-emerald-400" />
+                <span className="flex items-start sm:items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
+                  <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                   <span>256-Bit Encrypted Vault</span>
                 </span>
-                <span className="flex items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                <span className="flex items-start sm:items-center gap-1.5 font-medium text-[10px] sm:text-xs lg:text-xs">
+                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
                   <span>Curated Hidden Spots</span>
                 </span>
               </div>

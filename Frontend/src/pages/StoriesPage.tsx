@@ -135,7 +135,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
   const isOwnStory = (story: (typeof stories)[number]) =>
     Boolean(
       (story.author?.id && user?.id && story.author.id === user.id) ||
-        (Boolean(user?.username) && story.author?.username === user.username)
+      (Boolean(user?.username) && story.author?.username === user.username)
     );
 
   const ownPublishedStoriesCount = useMemo(
@@ -304,11 +304,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                 key={type}
                 type="button"
                 onClick={() => setSelectedTripType(type)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
-                    : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${isSelected
+                  ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
+                  : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
+                  }`}
               >
                 {type}
               </button>
@@ -330,11 +329,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                 key={dur}
                 type="button"
                 onClick={() => setSelectedDuration(dur)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
-                    : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${isSelected
+                  ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
+                  : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
+                  }`}
               >
                 {dur}
               </button>
@@ -359,11 +357,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 group"
                 >
                   <div
-                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                      isChecked
-                        ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                        : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                    }`}
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${isChecked
+                      ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                      : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                      }`}
                   >
                     {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
@@ -383,11 +380,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 group"
                 >
                   <div
-                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                      isChecked
-                        ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                        : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                    }`}
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${isChecked
+                      ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                      : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                      }`}
                   >
                     {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
@@ -415,11 +411,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 group"
                 >
                   <div
-                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                      isChecked
-                        ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                        : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                    }`}
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${isChecked
+                      ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                      : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                      }`}
                   >
                     {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
@@ -439,11 +434,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 group"
                 >
                   <div
-                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                      isChecked
-                        ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                        : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                    }`}
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${isChecked
+                      ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                      : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                      }`}
                   >
                     {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
@@ -504,11 +498,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                       navigate('/app/diary');
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
-                    activeTab === 'entries'
-                      ? 'bg-[#0D5A46] text-white font-bold'
-                      : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${activeTab === 'entries'
+                    ? 'bg-[#0D5A46] text-white font-bold'
+                    : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
+                    }`}
                 >
                   <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'entries' ? 'text-emerald-200' : 'text-primary'}`} />
                   <span>My Trip Diary</span>
@@ -520,11 +513,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                       setActiveTab('all');
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
-                    activeTab !== 'entries'
-                      ? 'bg-[#0D5A46] text-white font-bold'
-                      : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${activeTab !== 'entries'
+                    ? 'bg-[#0D5A46] text-white font-bold'
+                    : 'bg-white/80 hover:bg-white text-gray-700 border border-gray-200/80'
+                    }`}
                 >
                   <Compass className={`w-3.5 h-3.5 ${activeTab !== 'entries' ? 'text-emerald-200' : 'text-primary'}`} />
                   <span>Travel Stories</span>
@@ -599,11 +591,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === 'all'
-                  ? 'bg-[#0D5A46] text-white shadow-xs'
-                  : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
-              }`}
+              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${activeTab === 'all'
+                ? 'bg-[#0D5A46] text-white shadow-xs'
+                : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
+                }`}
             >
               All Stories
             </button>
@@ -616,11 +607,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   setActiveTab('mine');
                 }
               }}
-              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === 'mine'
-                  ? 'bg-[#0D5A46] text-white shadow-xs'
-                  : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
-              }`}
+              className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${activeTab === 'mine'
+                ? 'bg-[#0D5A46] text-white shadow-xs'
+                : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
+                }`}
             >
               My Stories
             </button>
@@ -629,11 +619,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                 <button
                   type="button"
                   onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary'))}
-                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                    activeTab === 'entries'
-                      ? 'bg-[#0D5A46] text-white shadow-xs'
-                      : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
-                  }`}
+                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === 'entries'
+                    ? 'bg-[#0D5A46] text-white shadow-xs'
+                    : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
+                    }`}
                 >
                   <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'entries' ? 'text-emerald-200' : 'text-emerald-700'}`} />
                   <span>My Diary Entries{embedded ? ` (${entriesCount})` : ''}</span>
@@ -641,11 +630,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('published')}
-                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    activeTab === 'published'
-                      ? 'bg-[#0D5A46] text-white shadow-xs'
-                      : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
-                  }`}
+                  className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${activeTab === 'published'
+                    ? 'bg-[#0D5A46] text-white shadow-xs'
+                    : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'
+                    }`}
                 >
                   Published Stories ({resolvedPublishedCount})
                 </button>
@@ -698,11 +686,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                     onClick={() => setViewMode('list')}
                     title="Diary List View"
                     aria-label="Diary List View"
-                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                      viewMode === 'list'
-                        ? 'bg-[#0D5A46] text-white shadow-2xs'
-                        : 'text-gray-500 hover:text-gray-800'
-                    }`}
+                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === 'list'
+                      ? 'bg-[#0D5A46] text-white shadow-2xs'
+                      : 'text-gray-500 hover:text-gray-800'
+                      }`}
                   >
                     <List className="w-3.5 h-3.5" />
                   </button>
@@ -711,11 +698,10 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                     onClick={() => setViewMode('grid')}
                     title="Grid View"
                     aria-label="Grid View"
-                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                      viewMode === 'grid'
-                        ? 'bg-[#0D5A46] text-white shadow-2xs'
-                        : 'text-gray-500 hover:text-gray-800'
-                    }`}
+                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === 'grid'
+                      ? 'bg-[#0D5A46] text-white shadow-2xs'
+                      : 'text-gray-500 hover:text-gray-800'
+                      }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
                   </button>
@@ -954,17 +940,17 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                     {hasActiveFilters
                       ? 'No matching stories found'
                       : activeTab === 'published'
-                      ? 'No published stories yet'
-                      : activeTab === 'mine'
-                      ? 'You have not created any stories yet'
-                      : 'No stories yet'}
+                        ? 'No published stories yet'
+                        : activeTab === 'mine'
+                          ? 'You have not created any stories yet'
+                          : 'No stories yet'}
                   </h3>
                   <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-sm mx-auto">
                     {hasActiveFilters
                       ? 'Try adjusting your destination, duration, or travel style filters to see more results.'
                       : activeTab === 'published'
-                      ? 'Stories you compose and publish for the TripzoBox community will appear here.'
-                      : 'Be the first to share an unforgettable journey with fellow travellers!'}
+                        ? 'Stories you compose and publish for the TripzoBox community will appear here.'
+                        : 'Be the first to share an unforgettable journey with fellow travellers!'}
                   </p>
                   {hasActiveFilters ? (
                     <button

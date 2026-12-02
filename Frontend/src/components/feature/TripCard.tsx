@@ -142,11 +142,11 @@ export const TripCard: React.FC<TripCardProps> = ({
               e.stopPropagation();
               toggleSaveTrip(trip.id);
             }}
-            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/40 hover:bg-black/60 flex items-center justify-center text-white transition-all cursor-pointer z-10"
+            className="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/45 hover:bg-black/65 flex items-center justify-center text-white transition-all cursor-pointer z-10"
             aria-label={saved ? 'Remove from saved trips' : 'Save trip'}
           >
             <Heart
-              className={`w-2.5 h-2.5 transition-colors ${
+              className={`w-3.5 h-3.5 transition-colors ${
                 saved ? 'fill-red-500 text-red-500' : 'text-white'
               }`}
             />
@@ -227,7 +227,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               <button
                 type="button"
                 onClick={handleEditTrip}
-                className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[10px] py-1 px-2 rounded-lg transition-all border border-emerald-200/80 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[11px] py-1.5 px-2.5 rounded-lg transition-all border border-emerald-200/80 active:scale-95 cursor-pointer"
                 title="Edit this trip"
                 aria-label="Edit this trip"
               >
@@ -240,7 +240,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 type="button"
                 disabled={isDeleting}
                 onClick={handleDeleteClick}
-                className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-[10px] py-1 px-1.5 rounded-lg transition-all border border-red-200/80 active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-[11px] py-1.5 px-2 rounded-lg transition-all border border-red-200/80 active:scale-95 cursor-pointer disabled:opacity-50"
                 title="Delete this trip"
                 aria-label="Delete this trip"
               >
@@ -254,7 +254,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 e.stopPropagation();
                 navigate(targetPath);
               }}
-              className="inline-flex items-center gap-1 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-[10px] py-1 px-2.5 rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-[11px] py-1.5 px-3 rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <span>View Trip</span>
               <ArrowRight className="w-3 h-3" />
@@ -640,7 +640,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 title="Delete this trip"
               >
                 {isDeleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                <span className="hidden xs:inline">Delete</span>
+                <span className="hidden sm:inline">Delete</span>
               </button>
             )}
 

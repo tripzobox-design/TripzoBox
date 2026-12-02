@@ -101,7 +101,7 @@ export const DashboardPage: React.FC = () => {
           onSubmit={handleHeroSearch}
           className="relative z-10 w-full max-w-xl flex items-center bg-white rounded-2xl p-1 sm:p-1.5 shadow-float border border-white/60"
         >
-          <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 flex-1">
+          <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 flex-1 min-w-0">
             <Search className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
             <input
               type="text"

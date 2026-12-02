@@ -435,7 +435,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
   return (
     <div className="w-full h-full flex-1 min-h-0 py-1 sm:py-2 flex flex-col">
       {/* Container with White Card Layout: 100% static on desktop, only content inside scrolls */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 shadow-card overflow-hidden flex flex-col md:flex-row h-full flex-1 min-h-0 md:h-[calc(100vh-5.5rem)] md:max-h-[calc(100vh-5.5rem)]">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-card overflow-hidden flex flex-col md:flex-row h-full flex-1 min-h-0 md:h-[calc(100vh-5.5rem)] md:max-h-[calc(100vh-5.5rem)]">
         {/* ========================================================================= */}
         {/* LEFT SIDEBAR (Desktop permanent sidebar: Static, pinned logout button) */}
         {/* ========================================================================= */}
@@ -497,29 +497,27 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
         {/* ========================================================================= */}
         {/* MAIN CONTENT PANEL (Only this area scrolls inside on desktop) */}
         {/* ========================================================================= */}
-        <main className="flex-1 min-w-0 p-3 sm:p-8 lg:p-10 flex flex-col justify-start overflow-y-auto overflow-x-hidden h-full min-h-0">
+        <main className="flex-1 min-w-0 p-2.5 sm:p-8 lg:p-10 flex flex-col justify-start overflow-y-auto overflow-x-hidden h-full min-h-0">
           {/* Mobile Top Navigation Bar with Tabs Switcher & Logout */}
-          <div className="md:hidden flex flex-wrap items-center justify-between pb-3 mb-3.5 border-b border-gray-100 gap-2">
+          <div className="md:hidden flex items-center justify-between pb-2.5 mb-3 border-b border-gray-100 gap-2">
             {/* Left: Active Tab Indicator */}
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider shrink-0">Tab:</span>
-              <span className="text-sm font-bold text-gray-900 capitalize flex items-center gap-1.5 min-w-0 truncate">
-                {sidebarNavItems.find((i) => i.id === activeTab)?.icon && (
-                  <span className="text-primary shrink-0">
-                    {React.createElement(sidebarNavItems.find((i) => i.id === activeTab)!.icon, { className: 'w-4 h-4' })}
-                  </span>
-                )}
-                <span className="truncate">{sidebarNavItems.find((i) => i.id === activeTab)?.label || 'Settings'}</span>
+              {sidebarNavItems.find((i) => i.id === activeTab)?.icon && (
+                <span className="text-primary shrink-0">
+                  {React.createElement(sidebarNavItems.find((i) => i.id === activeTab)!.icon, { className: 'w-4 h-4' })}
+                </span>
+              )}
+              <span className="text-sm font-bold text-gray-900 truncate">
+                {sidebarNavItems.find((i) => i.id === activeTab)?.label || 'Settings'}
               </span>
             </div>
 
             {/* Right: Tab Switcher Button & Log Out Button */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* All Tabs Trigger Button */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsMobileTabsOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-600/30 bg-emerald-50/80 hover:bg-emerald-100 text-xs font-bold text-[#0D5A46] shadow-2xs transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-emerald-600/30 bg-emerald-50/80 hover:bg-emerald-100 text-xs font-bold text-[#0D5A46] shadow-2xs transition-all active:scale-95 cursor-pointer"
                 aria-label="Switch account tab"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-emerald-700" />
@@ -530,12 +528,11 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                 )}
               </button>
 
-              {/* Mobile Logout Button */}
               <button
                 type="button"
                 onClick={handleLogout}
                 title="Log Out"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-red-200/90 bg-red-50/80 hover:bg-red-100 text-xs font-semibold text-red-600 transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-red-200/90 bg-red-50/80 hover:bg-red-100 text-xs font-semibold text-red-600 transition-all active:scale-95 cursor-pointer"
                 aria-label="Log out"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -547,14 +544,14 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* 1. ACCOUNT SECURITY TAB */}
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'security' && (
-            <div className="space-y-6 animate-in fade-in duration-200 text-left">
+            <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200 text-left">
               {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-gray-100">
                 <div>
-                  <h1 className="font-heading font-bold text-2xl sm:text-3xl text-gray-900">
+                  <h1 className="font-heading font-bold text-lg sm:text-2xl lg:text-3xl text-gray-900">
                     Account Security
                   </h1>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
                     Manage your credentials, verified contact numbers, and login safeguards.
                   </p>
                 </div>
@@ -565,7 +562,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
                     placeholder="Search settings..."
-                    className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-primary outline-none transition-all"
+                    className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-primary outline-none transition-all"
                   />
                 </div>
               </div>
@@ -573,16 +570,16 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
               {/* Security Items Table / List */}
               <div className="divide-y divide-gray-100 border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                 {/* Row 1: Email */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/40 transition-colors">
-                  <div className="space-y-1">
+                <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-gray-50/40 transition-colors">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       Email
                     </span>
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-medium text-sm sm:text-base text-gray-900">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                      <span className="font-medium text-sm sm:text-base text-gray-900 break-all min-w-0">
                         {user.email || 'user@example.com'}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 shrink-0">
                         <CheckCircle2 className="w-3 h-3 text-primary stroke-[2.5]" />
                         <span>Verified</span>
                       </span>
@@ -597,31 +594,31 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       setEmailError('');
                       setModalType('email');
                     }}
-                    className="self-start sm:self-center text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                    className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     Change
                   </button>
                 </div>
 
                 {/* Row 2: Phone Number (Strict Phone Validation) */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/40 transition-colors">
-                  <div className="space-y-1">
+                <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-gray-50/40 transition-colors">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       Phone Number
                     </span>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                       {isPhoneValid ? (
                         <>
-                          <span className="font-medium text-sm sm:text-base text-gray-900">
+                          <span className="font-medium text-sm sm:text-base text-gray-900 break-all">
                             {user.phone}
                           </span>
                           {user.phoneVerified !== false ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 shrink-0">
                               <CheckCircle2 className="w-3 h-3 text-primary stroke-[2.5]" />
                               <span>Verified</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                               <span>Unverified</span>
                             </span>
                           )}
@@ -631,7 +628,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                           <span className="text-sm text-gray-400 italic">
                             No phone number linked
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 shrink-0">
                             <span>Not Verified</span>
                           </span>
                         </>
@@ -645,15 +642,15 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       setNewPhone(isPhoneValid ? user.phone! : '');
                       setModalType('phone');
                     }}
-                    className="self-start sm:self-center text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                    className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     {isPhoneValid ? 'Change' : 'Add Phone'}
                   </button>
                 </div>
 
                 {/* Row 3: Password */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/40 transition-colors">
-                  <div className="space-y-1">
+                <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-gray-50/40 transition-colors">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       Password
                     </span>
@@ -678,20 +675,20 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       setConfirmPassword('');
                       setModalType('password');
                     }}
-                    className="self-start sm:self-center text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                    className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     {user.hasPassword === false ? 'Set TripzoBox Password' : 'Change'}
                   </button>
                 </div>
 
                 {/* Row 4: Recovery Question */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/40 transition-colors">
-                  <div className="space-y-1">
+                <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-gray-50/40 transition-colors">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       Recovery Question
                     </span>
                     <div>
-                      <span className="font-medium text-sm sm:text-base text-gray-900">
+                      <span className="font-medium text-sm sm:text-base text-gray-900 break-words">
                         {user.securityQuestion || (
                           <span className="text-gray-400 italic text-sm">Not configured yet</span>
                         )}
@@ -701,15 +698,15 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setModalType('recovery-question')}
-                    className="self-start sm:self-center text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                    className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     {user.securityQuestion ? 'Edit' : 'Set up'}
                   </button>
                 </div>
 
                 {/* Row 5: Recovery Codes */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/40 transition-colors">
-                  <div className="space-y-1">
+                <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-gray-50/40 transition-colors">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       Recovery Codes
                     </span>
@@ -732,7 +729,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                         // Keep empty if offline
                       }
                     }}
-                    className="self-start sm:self-center text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer"
+                    className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     View
                   </button>
@@ -780,11 +777,11 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* 2. PROFILE TAB */}
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'profile' && (
-            <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200 text-left min-w-0">
+            <div className="space-y-3.5 sm:space-y-6 animate-in fade-in duration-200 text-left min-w-0">
               {/* Profile Header Card */}
               <div className="relative rounded-2xl sm:rounded-3xl border border-gray-200/90 overflow-hidden bg-white shadow-2xs">
                 {/* Cover Banner */}
-                <div className="h-32 sm:h-40 w-full overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-700 relative">
+                <div className="h-24 sm:h-40 w-full overflow-hidden bg-gradient-to-r from-emerald-600 to-teal-700 relative">
                   <SafeImage
                     src={user.coverUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80'}
                     alt="Cover"
@@ -795,26 +792,26 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                 </div>
 
                 {/* Profile Details Container */}
-                <div className="px-3.5 pb-4 pt-0 sm:p-6 sm:pt-0 relative min-w-0">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 -mt-12 sm:-mt-14 mb-3.5 sm:mb-4">
+                <div className="px-3.5 pb-3.5 pt-0 sm:p-6 sm:pt-0 relative min-w-0">
+                  <div className="flex flex-row items-end justify-between gap-2 sm:gap-4 -mt-10 sm:-mt-14 mb-2.5 sm:mb-4">
                     <button
                       type="button"
                       onClick={() => setModalType('change-avatar')}
-                      className="relative inline-block self-start group cursor-pointer focus:outline-none rounded-full"
+                      className="relative inline-block shrink-0 group cursor-pointer focus:outline-none rounded-full"
                       title="Click to change profile photo"
                       aria-label="Change profile photo"
                     >
                       <Avatar
                         src={user.avatarUrl}
                         name={user.name}
-                        className="w-24 h-24 sm:w-28 sm:h-28 border-4 border-white shadow-md bg-white transition-transform duration-200 group-hover:scale-105"
+                        className="w-20 h-20 sm:w-28 sm:h-28 border-4 border-white shadow-md bg-white transition-transform duration-200 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[11px] font-semibold border-4 border-white">
                         <Camera className="w-5 h-5 mb-0.5 text-white stroke-[2.2]" />
                         <span>Change</span>
                       </div>
-                      <div className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-[#0D5A46] text-white flex items-center justify-center border-2 border-white shadow-md group-hover:scale-110 transition-transform">
-                        <Camera className="w-4 h-4 stroke-[2.2]" />
+                      <div className="absolute bottom-0.5 right-0.5 sm:bottom-1 sm:right-1 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0D5A46] text-white flex items-center justify-center border-2 border-white shadow-md group-hover:scale-110 transition-transform">
+                        <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
                       </div>
                     </button>
                     <button
@@ -826,7 +823,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                         setEditBudget(user.budgetStyle);
                         setModalType('edit-profile');
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors shadow-2xs cursor-pointer self-start sm:self-auto"
+                      className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors shadow-2xs cursor-pointer shrink-0 mb-0.5"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Profile</span>
@@ -834,12 +831,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                   </div>
 
                   <div className="min-w-0">
-                    <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 break-words">
+                    <h2 className="font-heading font-extrabold text-lg sm:text-2xl text-gray-900 break-words leading-tight">
                       {user.name}
                     </h2>
-                    <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                      <span className="truncate max-w-full">@{user.username}</span>
-                      <span aria-hidden="true">·</span>
+                    <div className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                      <span className="truncate max-w-[180px] sm:max-w-full">@{user.username}</span>
+                      <span aria-hidden="true" className="text-gray-300">·</span>
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-medium min-w-0">
                         <MapPin className="w-3 h-3 shrink-0" />
                         <span className="truncate">
@@ -848,12 +845,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                       </span>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-gray-700 max-w-2xl mt-3 leading-relaxed break-words">
+                    <p className="text-xs sm:text-sm text-gray-700 max-w-2xl mt-2 sm:mt-3 leading-relaxed break-words">
                       {user.bio}
                     </p>
 
                     {/* Interests Badges */}
-                    <div className="flex flex-wrap gap-1.5 mt-3">
+                    <div className="flex flex-wrap gap-1.5 mt-2.5 sm:mt-3">
                       {user.travelInterests.map((interest) => (
                         <span
                           key={interest}
@@ -865,7 +862,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                     </div>
 
                     {/* Stats Strip */}
-                    <div className="grid grid-cols-4 gap-1 sm:gap-2 pt-4 mt-4 border-t border-gray-100 text-center [&>div]:min-w-0">
+                    <div className="grid grid-cols-4 gap-1 sm:gap-2 pt-3 mt-3 sm:pt-4 sm:mt-4 border-t border-gray-100 text-center [&>div]:min-w-0">
                       <div>
                         <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
                           {user.stats.trips}
@@ -896,61 +893,62 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
               </div>
 
               {/* Sub-tabs: My Trips / My Stories / Saved / Traveller Reviews */}
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 p-3 sm:p-6 shadow-2xs space-y-4 min-w-0">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 p-3 sm:p-6 shadow-2xs space-y-3.5 sm:space-y-4 min-w-0">
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 sm:gap-3 border-b border-gray-200 pb-3 w-full">
                   {[
-                    { id: 'trips', label: `My Trips (${myTrips.length})` },
-                    { id: 'stories', label: `My Stories (${myStories.length})` },
-                    { id: 'saved', label: `Saved (${savedTrips.length})` },
-                    { id: 'reviews', label: 'Traveller Reviews' },
+                    { id: 'trips', label: `My Trips (${myTrips.length})`, shortLabel: `My Trips (${myTrips.length})` },
+                    { id: 'stories', label: `My Stories (${myStories.length})`, shortLabel: `My Stories (${myStories.length})` },
+                    { id: 'saved', label: `Saved (${savedTrips.length})`, shortLabel: `Saved (${savedTrips.length})` },
+                    { id: 'reviews', label: 'Traveller Reviews', shortLabel: 'Reviews' },
                   ].map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => setProfileSubTab(tab.id as any)}
-                      className={`w-full sm:w-auto min-w-0 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold text-center leading-snug whitespace-normal break-words transition-all cursor-pointer ${
+                      className={`w-full sm:w-auto min-w-0 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold text-center leading-snug whitespace-nowrap truncate transition-all cursor-pointer ${
                         profileSubTab === tab.id
                           ? 'bg-primary text-white shadow-2xs'
                           : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-gray-100 sm:border-transparent'
                       }`}
                     >
-                      {tab.label}
+                      <span className="sm:hidden">{tab.shortLabel}</span>
+                      <span className="hidden sm:inline">{tab.label}</span>
                     </button>
                   ))}
                 </div>
 
                 {profileSubTab === 'trips' && (
-                  <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-3">
                     {myTrips.length > 0 ? (
                       myTrips.map((trip) => (
                         <TripCard key={trip.id} trip={trip} variant="horizontal" />
                       ))
                     ) : (
-                      <p className="text-xs text-gray-500 py-4 text-center">No trips yet.</p>
+                      <p className="text-xs text-gray-500 py-5 rounded-xl bg-gray-50/70 border border-dashed border-gray-200 text-center">No trips yet.</p>
                     )}
                   </div>
                 )}
 
                 {profileSubTab === 'stories' && (
-                  <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-3">
                     {myStories.length > 0 ? (
                       myStories.map((story) => (
                         <StoryCard key={story.id} story={story} variant="horizontal" />
                       ))
                     ) : (
-                      <p className="text-xs text-gray-500 py-4 text-center">No published stories yet.</p>
+                      <p className="text-xs text-gray-500 py-5 rounded-xl bg-gray-50/70 border border-dashed border-gray-200 text-center">No published stories yet.</p>
                     )}
                   </div>
                 )}
 
                 {profileSubTab === 'saved' && (
-                  <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-3">
                     {savedTrips.length > 0 ? (
                       savedTrips.map((trip) => (
                         <TripCard key={trip.id} trip={trip} variant="horizontal" />
                       ))
                     ) : (
-                      <p className="text-xs text-gray-500 py-4 text-center">No saved trips yet.</p>
+                      <p className="text-xs text-gray-500 py-5 rounded-xl bg-gray-50/70 border border-dashed border-gray-200 text-center">No saved trips yet.</p>
                     )}
                   </div>
                 )}
@@ -968,20 +966,20 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* 3. TRAVEL VAULT TAB */}
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'vault' && (
-            <div className="space-y-6 animate-in fade-in duration-200 text-left">
+            <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200 text-left">
               {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-gray-100">
                 <div>
-                  <h1 className="font-heading font-bold text-2xl sm:text-3xl text-gray-900">
+                  <h1 className="font-heading font-bold text-lg sm:text-2xl lg:text-3xl text-gray-900">
                     Travel Vault
                   </h1>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
                     Your essential travel documents, offline-ready and 256-bit encrypted.
                   </p>
                 </div>
                 <Link
                   to="/app/vault"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors shadow-2xs self-start sm:self-auto cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors shadow-2xs self-start sm:self-auto cursor-pointer shrink-0"
                 >
                   <span>Open Full Vault</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -989,40 +987,49 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
               </div>
 
               {/* 3 Quick Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                    <FileText className="w-5 h-5" />
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                <div className="p-2.5 sm:p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1.5 sm:gap-3.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div>
-                    <span className="font-heading font-bold text-lg text-gray-900 block leading-tight">
+                  <div className="min-w-0">
+                    <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-tight">
                       {documents.length}
                     </span>
-                    <span className="text-xs text-gray-500">Secured Documents</span>
+                    <span className="text-[10px] sm:text-xs text-gray-500 leading-tight block">
+                      <span className="sm:hidden">Docs</span>
+                      <span className="hidden sm:inline">Secured Documents</span>
+                    </span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                    <PhoneCall className="w-5 h-5" />
+                <div className="p-2.5 sm:p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1.5 sm:gap-3.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <PhoneCall className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div>
-                    <span className="font-heading font-bold text-lg text-gray-900 block leading-tight">
+                  <div className="min-w-0">
+                    <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-tight">
                       {emergencyContacts.length}
                     </span>
-                    <span className="text-xs text-gray-500">Emergency Contacts</span>
+                    <span className="text-[10px] sm:text-xs text-gray-500 leading-tight block">
+                      <span className="sm:hidden">Contacts</span>
+                      <span className="hidden sm:inline">Emergency Contacts</span>
+                    </span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5" />
+                <div className="p-2.5 sm:p-4 rounded-2xl bg-gray-50/70 border border-gray-200 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1.5 sm:gap-3.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div>
-                    <span className="font-heading font-bold text-lg text-gray-900 block leading-tight">
+                  <div className="min-w-0">
+                    <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-tight">
                       {sharedAccessRecords.length}
                     </span>
-                    <span className="text-xs text-gray-500">Active Shared Access</span>
+                    <span className="text-[10px] sm:text-xs text-gray-500 leading-tight block">
+                      <span className="sm:hidden">Shared</span>
+                      <span className="hidden sm:inline">Active Shared Access</span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1139,12 +1146,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'trips' && (
             <div className="space-y-6 animate-in fade-in duration-200 text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-gray-100">
                 <div>
-                  <h1 className="font-heading font-bold text-2xl sm:text-3xl text-gray-900">
+                  <h1 className="font-heading font-bold text-lg sm:text-2xl lg:text-3xl text-gray-900">
                     My Trips
                   </h1>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
                     Trips you lead, joined groups, and upcoming itineraries.
                   </p>
                 </div>
@@ -1304,12 +1311,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'notifications' && (
             <div className="space-y-6 animate-in fade-in duration-200 text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-gray-100">
                 <div>
-                  <h1 className="font-heading font-bold text-2xl sm:text-3xl text-gray-900">
+                  <h1 className="font-heading font-bold text-lg sm:text-2xl lg:text-3xl text-gray-900">
                     Notifications
                   </h1>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
                     Updates on your trip approvals, group messages, and story likes.
                   </p>
                 </div>
@@ -1353,12 +1360,12 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
           {/* ----------------------------------------------------------------------- */}
           {activeTab === 'help' && (
             <div className="space-y-6 animate-in fade-in duration-200 text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-gray-100">
                 <div>
-                  <h1 className="font-heading font-bold text-2xl sm:text-3xl text-gray-900">
+                  <h1 className="font-heading font-bold text-lg sm:text-2xl lg:text-3xl text-gray-900">
                     Help & Support
                   </h1>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
                     Need assistance, incident escalation, or guidance? We're here 24/7.
                   </p>
                 </div>
@@ -1426,8 +1433,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 1: CHANGE EMAIL WITH SECURE OTP VERIFICATION */}
       {/* ========================================================================= */}
       {modalType === 'email' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -1618,8 +1625,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 2: CHANGE PHONE (STRICT VALIDATION: NO WORDING/TEXT) */}
       {/* ========================================================================= */}
       {modalType === 'phone' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <h3 className="font-heading font-bold text-lg text-gray-900">
                 {isPhoneValid ? 'Change Phone Number' : 'Add Phone Number'}
@@ -1694,8 +1701,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 3: CHANGE / SET PASSWORD */}
       {/* ========================================================================= */}
       {modalType === 'password' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div>
                 <h3 className="font-heading font-bold text-lg text-gray-900">
@@ -1783,8 +1790,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 4: RECOVERY QUESTION */}
       {/* ========================================================================= */}
       {modalType === 'recovery-question' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <h3 className="font-heading font-bold text-lg text-gray-900">
                 Security Recovery Question
@@ -1848,8 +1855,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 5: RECOVERY CODES */}
       {/* ========================================================================= */}
       {modalType === 'recovery-codes' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <Key className="w-5 h-5 text-primary" />
@@ -1888,8 +1895,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL 6: EDIT PROFILE */}
       {/* ========================================================================= */}
       {modalType === 'edit-profile' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-float border border-gray-100 text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-white rounded-3xl p-4 sm:p-6 shadow-float border border-gray-100 text-left">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <h3 className="font-heading font-bold text-lg text-gray-900">Edit Profile</h3>
               <button
@@ -1960,8 +1967,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       {/* MODAL: CHANGE PROFILE PHOTO */}
       {/* ========================================================================= */}
       {modalType === 'change-avatar' && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 duration-150 text-left">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-4 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-150 text-left">
             {/* Hidden native inputs for camera and file picker */}
             <input
               ref={cameraInputRef}
@@ -2147,7 +2154,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
             </div>
 
             {/* Tabs List */}
-            <div className="flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:pb-8 space-y-1.5">
+            <div className="flex-1 overflow-y-auto px-4 pt-2 pb-6 sm:pb-8 space-y-1.5">
               {sidebarNavItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -2201,7 +2208,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
             </div>
 
             {/* Bottom Actions: Log Out */}
-            <div className="p-4 border-t border-gray-100 bg-gray-50/70">
+            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-100 bg-gray-50/70">
               <button
                 type="button"
                 onClick={() => {

@@ -186,7 +186,7 @@ export const PublicShell: React.FC = () => {
       </header>
 
       {/* Main Page Canvas */}
-      <main className={`flex-1 min-h-0 flex flex-col ${isExpandedLayout ? 'pb-20 lg:pb-0' : 'pb-20 lg:pb-12'}`}>
+      <main className={`flex-1 min-h-0 flex flex-col ${isExpandedLayout ? 'pb-[72px] lg:pb-0' : 'pb-[72px] lg:pb-12'}`}>
         <ErrorBoundary>
           <Outlet />
         </ErrorBoundary>
@@ -194,7 +194,7 @@ export const PublicShell: React.FC = () => {
 
       {/* Public Footer */}
       {!isExpandedLayout && (
-        <footer className="bg-white border-t border-gray-200/80 mt-6 sm:mt-12 lg:mt-20 pt-8 sm:pt-12 lg:pt-16 pb-28 sm:pb-32 lg:pb-12 text-left">
+        <footer className="bg-white border-t border-gray-200/80 mt-4 sm:mt-10 lg:mt-16 pt-6 sm:pt-12 lg:pt-16 pb-20 sm:pb-24 lg:pb-12 text-left">
           <div className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
             {/* Top Grid: Brand Column + Navigation Columns */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 sm:gap-8 lg:gap-10 items-start">
@@ -297,15 +297,15 @@ export const PublicShell: React.FC = () => {
         aria-label="Mobile bottom navigation"
         className="fixed bottom-0 inset-x-0 z-50 lg:hidden bg-white/95 backdrop-blur-md border-t border-border shadow-[0_-2px_16px_rgba(0,0,0,0.08)] pb-[env(safe-area-inset-bottom)] transform-gpu will-change-transform"
       >
-        <div className="flex items-stretch h-16 min-h-[48px]">
+        <div className="flex items-stretch h-[58px] min-h-[48px] px-0.5">
           {[
-            { label: 'Home', path: isLoggedIn ? '/app/dashboard' : '/', icon: Home, matchPaths: ['/app/dashboard', '/'] },
-            { label: 'Travel Vault', path: '/app/vault', icon: Shield, matchPaths: ['/app/vault'] },
-            { label: 'Trips', path: '/trips', icon: Search, matchPaths: ['/app/trips', '/trips'] },
-            { label: 'Trip Diary', path: '/app/diary', icon: BookOpen, matchPaths: ['/app/diary', '/stories', '/app/stories', '/diary'] },
-            { label: 'Explore', path: '/explore', icon: Compass, matchPaths: ['/explore'] },
-            { label: isLoggedIn ? 'Profile' : 'Log In', path: isLoggedIn ? '/app/profile' : '/login', icon: User, matchPaths: ['/app/profile', '/app/account-security', '/app/messages', '/app/notifications', '/login', '/signup'] },
-          ].map(({ label, path, icon: Icon, matchPaths }) => {
+            { label: 'Home', shortLabel: 'Home', path: isLoggedIn ? '/app/dashboard' : '/', icon: Home, matchPaths: ['/app/dashboard', '/'] },
+            { label: 'Travel Vault', shortLabel: 'Vault', path: '/app/vault', icon: Shield, matchPaths: ['/app/vault'] },
+            { label: 'Trips', shortLabel: 'Trips', path: '/trips', icon: Search, matchPaths: ['/app/trips', '/trips'] },
+            { label: 'Trip Diary', shortLabel: 'Diary', path: '/app/diary', icon: BookOpen, matchPaths: ['/app/diary', '/stories', '/app/stories', '/diary'] },
+            { label: 'Explore', shortLabel: 'Explore', path: '/explore', icon: Compass, matchPaths: ['/explore'] },
+            { label: isLoggedIn ? 'Profile' : 'Log In', shortLabel: isLoggedIn ? 'Profile' : 'Log In', path: isLoggedIn ? '/app/profile' : '/login', icon: User, matchPaths: ['/app/profile', '/app/account-security', '/app/messages', '/app/notifications', '/login', '/signup'] },
+          ].map(({ label, shortLabel, path, icon: Icon, matchPaths }) => {
             const isActive = matchPaths.some((mp) =>
               mp === '/'
                 ? location.pathname === '/'
@@ -317,7 +317,8 @@ export const PublicShell: React.FC = () => {
                 key={label}
                 to={path}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 min-w-0 transition-colors duration-150 py-1.5 touch-manipulation ${
+                aria-label={label}
+                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 min-w-0 px-0.5 transition-colors duration-150 py-1 touch-manipulation ${
                   isActive
                     ? 'text-primary'
                     : 'text-text-muted hover:text-primary'
@@ -325,12 +326,12 @@ export const PublicShell: React.FC = () => {
               >
                 {/* Active indicator pill */}
                 {isActive && (
-                  <span className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-primary" />
+                  <span className="absolute top-0 inset-x-2.5 h-0.5 rounded-b-full bg-primary" />
                 )}
                 <span className="relative">
                   <Icon
-                    className={`w-6 h-6 transition-transform duration-150 ${isActive ? 'scale-110' : ''}`}
-                    strokeWidth={isActive ? 2.5 : 2}
+                    className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-150 ${isActive ? 'scale-105' : ''}`}
+                    strokeWidth={isActive ? 2.4 : 2}
                   />
                   {/* Notification badge on Profile icon */}
                   {isProfile && unreadCount > 0 && (
@@ -339,8 +340,9 @@ export const PublicShell: React.FC = () => {
                     </span>
                   )}
                 </span>
-                <span className={`text-[10px] font-semibold leading-none truncate ${isActive ? 'text-primary' : ''}`}>
-                  {label}
+                <span className={`text-[10px] font-semibold leading-tight max-w-full truncate ${isActive ? 'text-primary' : ''}`}>
+                  <span className="min-[390px]:hidden">{shortLabel}</span>
+                  <span className="hidden min-[390px]:inline">{label}</span>
                 </span>
               </Link>
             );
