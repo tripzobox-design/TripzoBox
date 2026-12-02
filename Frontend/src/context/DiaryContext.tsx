@@ -12,6 +12,7 @@ interface DiaryContextType {
   updateEntry: (id: string, updated: Partial<DiaryEntry>) => void;
   publishStory: (storyData: Omit<Story, 'id' | 'slug' | 'author' | 'likes' | 'comments' | 'views'>) => Story;
   getStoryBySlug: (slug: string) => Story | undefined;
+  updateStoryLocal: (storyIdOrSlug: string, updates: Partial<Story>) => void;
 }
 
 const scopedDiaryKey = (userId?: string): string =>
@@ -161,13 +162,15 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
 
+    const tempId = `story_${Date.now()}`;
     const newStory: Story = {
       ...storyData,
-      id: `story_${Date.now()}`,
+      id: tempId,
       slug: slug || `story-${Date.now()}`,
       author: user,
       likes: 1,
       comments: 0,
+      commentsList: [],
       views: 12,
     };
 
@@ -182,15 +185,32 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
     }
 
-    storiesApi.createStory(newStory).catch((err) => {
-      console.warn('[DiaryContext] Failed to publish story to server:', err);
-    });
+    storiesApi
+      .createStory(newStory)
+      .then((serverStory) => {
+        if (serverStory && serverStory.id) {
+          setStories((prev) =>
+            prev.map((s) => (s.id === tempId ? { ...s, ...serverStory } : s))
+          );
+        }
+      })
+      .catch((err) => {
+        console.warn('[DiaryContext] Failed to publish story to server:', err);
+      });
 
     return newStory;
   };
 
   const getStoryBySlug = (slug: string) => {
     return stories.find((s) => s.slug === slug || s.id === slug);
+  };
+
+  const updateStoryLocal = (storyIdOrSlug: string, updates: Partial<Story>) => {
+    setStories((prev) =>
+      prev.map((s) =>
+        s.id === storyIdOrSlug || s.slug === storyIdOrSlug ? { ...s, ...updates } : s
+      )
+    );
   };
 
   return (
@@ -203,6 +223,7 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateEntry,
         publishStory,
         getStoryBySlug,
+        updateStoryLocal,
       }}
     >
       {children}

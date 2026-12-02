@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Heart,
@@ -12,26 +12,104 @@ import {
   ChevronDown,
   ChevronUp,
   Camera,
+  Send,
+  Trash2,
+  Loader2,
 } from 'lucide-react';
 import { useDiary } from '../context/DiaryContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { storiesApi } from '../lib/api';
+import { confirmAction } from '../lib/confirmAction';
+import { Story, StoryComment } from '../types';
 import { Button } from '../components/ui/Button';
 import { Avatar } from '../components/ui/Avatar';
 import { StoryCard } from '../components/feature/StoryCard';
 import { SafeImage } from '../components/common/SafeImage';
 
+const formatCommentTime = (iso?: string): string => {
+  if (!iso) return 'Just now';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return 'Just now';
+  const diffMins = Math.floor((Date.now() - parsed.getTime()) / 60000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs}h ago`;
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 export const StoryDetailPage: React.FC = () => {
   const { storySlug } = useParams<{ storySlug: string }>();
   const navigate = useNavigate();
-  const { stories, getStoryBySlug } = useDiary();
-  const { success } = useToast();
+  const location = useLocation();
+  const { stories, getStoryBySlug, updateStoryLocal } = useDiary();
+  const { user, isLoggedIn } = useAuth();
+  const { success, error: toastError } = useToast();
 
-  const story = getStoryBySlug(storySlug || '');
+  const cachedStory = getStoryBySlug(storySlug || '');
+  const [fetchedStory, setFetchedStory] = useState<Story | null>(null);
+  const [isLoadingStory, setIsLoadingStory] = useState(!cachedStory);
+  const story = fetchedStory || cachedStory;
 
   const [isFollowing, setIsFollowing] = useState(false);
   const [likesCount, setLikesCount] = useState(story?.likes ?? 0);
   const [hasLiked, setHasLiked] = useState(false);
   const [isFullStoryExpanded, setIsFullStoryExpanded] = useState(false);
+
+  const [commentsList, setCommentsList] = useState<StoryComment[]>(
+    Array.isArray(story?.commentsList) ? story.commentsList : []
+  );
+  const [commentText, setCommentText] = useState('');
+  const [isPostingComment, setIsPostingComment] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
+  const commentsSectionRef = useRef<HTMLDivElement>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    const slugOrId = storySlug || '';
+    if (!slugOrId) return;
+
+    setFetchedStory(null);
+    setIsLoadingStory(!getStoryBySlug(slugOrId));
+
+    storiesApi
+      .getStoryBySlug(slugOrId)
+      .then((serverStory) => {
+        if (!active || !serverStory) return;
+        setFetchedStory(serverStory);
+        updateStoryLocal(serverStory.id || slugOrId, serverStory);
+      })
+      .catch(() => {
+        // Keep cached story if available
+      })
+      .finally(() => {
+        if (active) setIsLoadingStory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [storySlug]);
+
+  useEffect(() => {
+    if (!story) return;
+    setLikesCount(story.likes ?? 0);
+    setHasLiked(Boolean(user?.id && Array.isArray(story.likedBy) && story.likedBy.includes(user.id)));
+    if (Array.isArray(story.commentsList)) {
+      setCommentsList(story.commentsList);
+    }
+  }, [story?.id, story?.likes, story?.comments, story?.commentsList, story?.likedBy, user?.id]);
+
+  if (isLoadingStory && !story) {
+    return (
+      <div className="py-24 flex flex-col items-center justify-center gap-3 text-text-muted">
+        <Loader2 className="w-7 h-7 animate-spin text-primary" />
+        <p className="text-sm font-medium">Loading travel story...</p>
+      </div>
+    );
+  }
 
   if (!story) {
     return (
@@ -44,14 +122,33 @@ export const StoryDetailPage: React.FC = () => {
     );
   }
 
-  const handleLike = () => {
-    if (!hasLiked) {
-      setLikesCount(likesCount + 1);
-      setHasLiked(true);
-      success('Liked this travel story!');
-    } else {
-      setLikesCount(likesCount - 1);
-      setHasLiked(false);
+  const handleLike = async () => {
+    if (!isLoggedIn) {
+      toastError('Please log in to like stories.');
+      navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+
+    const nextLiked = !hasLiked;
+    const optimisticCount = Math.max(0, likesCount + (nextLiked ? 1 : -1));
+    setHasLiked(nextLiked);
+    setLikesCount(optimisticCount);
+
+    try {
+      const res = await storiesApi.likeStory(story.id || story.slug);
+      if (res && typeof res.likes === 'number') {
+        setLikesCount(res.likes);
+        setHasLiked(Boolean(res.liked));
+        updateStoryLocal(story.id || story.slug, {
+          likes: res.likes,
+          likedBy: Array.isArray(res.likedBy) ? res.likedBy : story.likedBy,
+        });
+      }
+      if (nextLiked) success('Liked this travel story!');
+    } catch (err: any) {
+      setHasLiked(!nextLiked);
+      setLikesCount(likesCount);
+      toastError(err?.message || 'Could not update like right now.');
     }
   };
 
@@ -60,6 +157,79 @@ export const StoryDetailPage: React.FC = () => {
     success('Story link copied to clipboard!');
   };
 
+  const scrollToComments = () => {
+    commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      commentInputRef.current?.focus();
+    }, 250);
+  };
+
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = commentText.trim();
+    if (!trimmed) {
+      toastError('Please enter a comment before posting.');
+      return;
+    }
+    if (!isLoggedIn) {
+      toastError('Please log in to post a comment.');
+      navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+
+    setIsPostingComment(true);
+    try {
+      const res = await storiesApi.addComment(story.id || story.slug, trimmed);
+      const updatedComments: StoryComment[] = Array.isArray(res?.comments)
+        ? res.comments
+        : [...commentsList, res?.comment].filter(Boolean);
+      const nextCount = typeof res?.commentsCount === 'number' ? res.commentsCount : updatedComments.length;
+      setCommentsList(updatedComments);
+      setCommentText('');
+      updateStoryLocal(story.id || story.slug, {
+        comments: nextCount,
+        commentsList: updatedComments,
+      });
+      setFetchedStory((prev) =>
+        prev ? { ...prev, comments: nextCount, commentsList: updatedComments } : prev
+      );
+      success('Comment posted!');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to post comment. Please try again.');
+    } finally {
+      setIsPostingComment(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    const confirmed = await confirmAction('delete', 'comment');
+    if (!confirmed) return;
+
+    setDeletingCommentId(commentId);
+    try {
+      const res = await storiesApi.deleteComment(story.id || story.slug, commentId);
+      const updatedComments: StoryComment[] = Array.isArray(res?.comments)
+        ? res.comments
+        : commentsList.filter((c) => c.id !== commentId);
+      const nextCount = typeof res?.commentsCount === 'number' ? res.commentsCount : updatedComments.length;
+      setCommentsList(updatedComments);
+      updateStoryLocal(story.id || story.slug, {
+        comments: nextCount,
+        commentsList: updatedComments,
+      });
+      setFetchedStory((prev) =>
+        prev ? { ...prev, comments: nextCount, commentsList: updatedComments } : prev
+      );
+      success('Comment removed.');
+    } catch (err: any) {
+      toastError(err?.message || 'Could not delete comment.');
+    } finally {
+      setDeletingCommentId(null);
+    }
+  };
+
+  const commentsCountDisplay = commentsList.length > 0 ? commentsList.length : story.comments ?? 0;
+  const displayedComments = [...commentsList].reverse();
   const otherStories = stories.filter((s) => s.id !== story.id).slice(0, 4);
 
   return (
@@ -99,8 +269,9 @@ export const StoryDetailPage: React.FC = () => {
 
       {/* 2. MAIN STORY CONTENT & SIDEBAR (2-Column Grid matching Reference Screen 11) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-start">
-        {/* Left 2 Columns: Story Body Card */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-border p-4 sm:p-6 lg:p-8 shadow-card space-y-6">
+        {/* Left 2 Columns: Story Body Card + Interactive Comments */}
+        <div className="lg:col-span-2 space-y-6">
+        <div className="bg-white rounded-3xl border border-border p-4 sm:p-6 lg:p-8 shadow-card space-y-6">
           {/* Story Title below banner (Matching Reference Screen 11) */}
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-text leading-tight">
             {story.title}
@@ -210,20 +381,26 @@ export const StoryDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleLike}
-                className={`flex items-center gap-1.5 transition-colors ${
+                aria-label={hasLiked ? 'Unlike story' : 'Like story'}
+                className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
                   hasLiked ? 'text-red-500 font-semibold' : 'hover:text-red-500'
                 }`}
               >
                 <Heart className={`w-4 h-4 ${hasLiked ? 'fill-red-500 text-red-500' : ''}`} />
                 <span>{likesCount}</span>
               </button>
-              <span className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={scrollToComments}
+                aria-label="Jump to story comments"
+                className="flex items-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
+              >
                 <MessageSquare className="w-4 h-4 text-text-subtle" />
-                <span>{story.comments}</span>
-              </span>
+                <span>{commentsCountDisplay}</span>
+              </button>
               <span className="flex items-center gap-1.5">
                 <Eye className="w-4 h-4 text-text-subtle" />
-                <span>{(story.views / 1000).toFixed(1)}K</span>
+                <span>{((story.views ?? 0) / 1000).toFixed(1)}K</span>
               </span>
             </div>
 
@@ -243,6 +420,143 @@ export const StoryDetailPage: React.FC = () => {
               {isFullStoryExpanded ? 'Collapse Story' : 'Read Full Story'}
             </Button>
           </div>
+        </div>
+
+        {/* STORY COMMENTS SECTION */}
+        <div
+          id="story-comments"
+          ref={commentsSectionRef}
+          className="bg-white rounded-3xl border border-border p-4 sm:p-6 lg:p-8 shadow-card space-y-5"
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/80">
+            <h3 className="font-heading font-bold text-lg text-text flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-primary" />
+              <span>Comments</span>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-primary border border-emerald-200">
+                {commentsCountDisplay}
+              </span>
+            </h3>
+          </div>
+
+          {isLoggedIn ? (
+            <form onSubmit={handlePostComment} className="space-y-3">
+              <div className="flex items-start gap-3">
+                <Avatar src={user.avatarUrl} name={user.name} size="sm" className="w-9 h-9 shrink-0 mt-0.5" />
+                <div className="flex-1 space-y-2">
+                  <textarea
+                    ref={commentInputRef}
+                    rows={3}
+                    maxLength={1000}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && commentText.trim() && !isPostingComment) {
+                        void handlePostComment(e);
+                      }
+                    }}
+                    placeholder="Share your thoughts, tips, or questions about this trip..."
+                    aria-label="Write a comment"
+                    className="w-full p-3.5 rounded-2xl border border-border bg-light-bg/40 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm text-text outline-none transition-all resize-y"
+                  />
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] text-text-subtle">
+                      {commentText.length}/1000 characters
+                    </span>
+                    <Button
+                      variant="primary"
+                      type="submit"
+                      disabled={isPostingComment || !commentText.trim()}
+                      iconRight={
+                        isPostingComment ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )
+                      }
+                      className="px-5 py-2 rounded-xl text-xs font-semibold"
+                    >
+                      {isPostingComment ? 'Posting...' : 'Post Comment'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-emerald-950 font-medium">
+                Log in to share your thoughts or ask questions about this travel story.
+              </p>
+              <Link
+                to={`/login?redirect=${encodeURIComponent(location.pathname)}`}
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors shrink-0"
+              >
+                Log In to Comment
+              </Link>
+            </div>
+          )}
+
+          {displayedComments.length > 0 ? (
+            <div className="divide-y divide-border/70">
+              {displayedComments.map((comment) => {
+                const canDelete =
+                  Boolean(user?.id) &&
+                  (comment.author.id === user.id || story.author?.id === user.id);
+                const isStoryAuthor = comment.author.id === story.author?.id;
+
+                return (
+                  <div key={comment.id} className="py-4 first:pt-2 last:pb-0 flex items-start gap-3">
+                    <Avatar
+                      src={comment.author.avatarUrl}
+                      name={comment.author.name}
+                      size="sm"
+                      className="w-9 h-9 shrink-0 mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <span className="font-semibold text-xs sm:text-sm text-text truncate">
+                            {comment.author.name}
+                          </span>
+                          {isStoryAuthor && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              Author
+                            </span>
+                          )}
+                          <span className="text-[11px] text-text-subtle">
+                            {formatCommentTime(comment.createdAt)}
+                          </span>
+                        </div>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            disabled={deletingCommentId === comment.id}
+                            onClick={() => handleDeleteComment(comment.id)}
+                            aria-label="Delete comment"
+                            className="p-1.5 rounded-lg text-text-subtle hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Delete comment"
+                          >
+                            {deletingCommentId === comment.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-text-muted leading-relaxed whitespace-pre-line break-words">
+                        {comment.text}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs sm:text-sm text-text-muted py-3 text-center">
+              No comments yet. Be the first traveller to share a comment!
+            </p>
+          )}
+        </div>
         </div>
 
         {/* Right Sidebar: Related Stories (Matching Reference Screen 11) */}

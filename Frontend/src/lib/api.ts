@@ -477,7 +477,24 @@ export const storiesApi = {
   },
 
   likeStory: async (id: string) => {
-    const res = await api.post(`/stories/${id}/like`);
+    const res = await api.post(`/stories/${encodeURIComponent(id)}/like`);
+    return res.data;
+  },
+
+  getComments: async (id: string) => {
+    const res = await api.get(`/stories/${encodeURIComponent(id)}/comments`);
+    return res.data;
+  },
+
+  addComment: async (id: string, text: string) => {
+    const res = await api.post(`/stories/${encodeURIComponent(id)}/comments`, { text });
+    return res.data;
+  },
+
+  deleteComment: async (id: string, commentId: string) => {
+    const res = await api.delete(
+      `/stories/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`
+    );
     return res.data;
   },
 };

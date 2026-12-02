@@ -288,10 +288,15 @@ export const likeStory = async (
     }
 
     const { id } = req.params;
-    const story = await Story.findOne({ id });
+    const story = await Story.findOne({ $or: [{ id }, { slug: id }] });
 
     if (!story) {
       sendError(res, 'Story not found', 404);
+      return;
+    }
+
+    if (story.visibility === 'private' && story.author.id !== req.user.id) {
+      sendError(res, 'This story is private to its author', 403);
       return;
     }
 
@@ -305,7 +310,149 @@ export const likeStory = async (
     }
 
     await story.save();
-    sendSuccess(res, { liked: !hasLiked, likes: story.likes });
+    sendSuccess(res, { liked: !hasLiked, likes: story.likes, likedBy: story.likedBy });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getStoryComments = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const story = await Story.findOne({ $or: [{ id }, { slug: id }] });
+
+    if (!story) {
+      sendError(res, 'Story not found', 404);
+      return;
+    }
+
+    if (story.visibility === 'private' && (!req.user || req.user.id !== story.author.id)) {
+      sendError(res, 'This story is private to its author', 403);
+      return;
+    }
+
+    const comments = Array.isArray(story.commentsList) ? story.commentsList : [];
+    sendSuccess(res, { comments, total: comments.length });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const addStoryComment = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      sendError(res, 'Unauthenticated', 401);
+      return;
+    }
+
+    const { id } = req.params;
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText) {
+      sendError(res, 'Comment text is required', 400);
+      return;
+    }
+    if (rawText.length > 1000) {
+      sendError(res, 'Comment cannot exceed 1000 characters', 400);
+      return;
+    }
+
+    const story = await Story.findOne({ $or: [{ id }, { slug: id }] });
+    if (!story) {
+      sendError(res, 'Story not found', 404);
+      return;
+    }
+
+    if (story.visibility === 'private' && story.author.id !== req.user.id) {
+      sendError(res, 'This story is private to its author', 403);
+      return;
+    }
+
+    const newComment = {
+      id: `cmt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      author: {
+        id: req.user.id,
+        name: req.user.name,
+        avatarUrl: req.user.avatarUrl || '',
+        city: req.user.city,
+      },
+      text: rawText,
+      createdAt: new Date(),
+    };
+
+    if (!Array.isArray(story.commentsList)) {
+      story.commentsList = [];
+    }
+    story.commentsList.push(newComment);
+    story.comments = story.commentsList.length;
+
+    await story.save();
+    sendSuccess(
+      res,
+      {
+        comment: newComment,
+        comments: story.commentsList,
+        commentsCount: story.comments,
+      },
+      'Comment posted successfully',
+      201
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteStoryComment = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      sendError(res, 'Unauthenticated', 401);
+      return;
+    }
+
+    const { id, commentId } = req.params;
+    const story = await Story.findOne({ $or: [{ id }, { slug: id }] });
+    if (!story) {
+      sendError(res, 'Story not found', 404);
+      return;
+    }
+
+    const existingList = Array.isArray(story.commentsList) ? story.commentsList : [];
+    const target = existingList.find((c) => c.id === commentId);
+    if (!target) {
+      sendError(res, 'Comment not found', 404);
+      return;
+    }
+
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    if (target.author.id !== req.user.id && story.author.id !== req.user.id && !isAdmin) {
+      sendError(res, 'You do not have permission to delete this comment', 403);
+      return;
+    }
+
+    story.commentsList = existingList.filter((c) => c.id !== commentId);
+    story.comments = story.commentsList.length;
+
+    await story.save();
+    sendSuccess(
+      res,
+      {
+        commentId,
+        comments: story.commentsList,
+        commentsCount: story.comments,
+      },
+      'Comment deleted successfully'
+    );
   } catch (error) {
     next(error);
   }

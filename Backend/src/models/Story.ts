@@ -7,6 +7,18 @@ export interface IStoryAuthor {
   city?: string;
 }
 
+export interface IStoryComment {
+  id: string;
+  author: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    city?: string;
+  };
+  text: string;
+  createdAt: Date;
+}
+
 export interface IStory extends Document {
   id: string;
   slug: string;
@@ -22,6 +34,7 @@ export interface IStory extends Document {
   likes: number;
   likedBy: string[];
   comments: number;
+  commentsList: IStoryComment[];
   views: number;
   readTimeMins: number;
   visibility: 'public' | 'private';
@@ -41,6 +54,21 @@ export interface IStory extends Document {
   createdAt: Date;
   updatedAt: Date;
 }
+
+const StoryCommentSchema = new Schema<IStoryComment>(
+  {
+    id: { type: String, required: true },
+    author: {
+      id: { type: String, required: true },
+      name: { type: String, required: true },
+      avatarUrl: { type: String, default: '' },
+      city: { type: String },
+    },
+    text: { type: String, required: true, trim: true, maxlength: 1000 },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
 
 const StorySchema = new Schema<IStory>(
   {
@@ -63,6 +91,7 @@ const StorySchema = new Schema<IStory>(
     likes: { type: Number, default: 0 },
     likedBy: { type: [String], default: [] },
     comments: { type: Number, default: 0 },
+    commentsList: { type: [StoryCommentSchema], default: [] },
     views: { type: Number, default: 0 },
     readTimeMins: { type: Number, default: 4 },
     visibility: {

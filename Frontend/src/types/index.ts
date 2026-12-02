@@ -133,6 +133,18 @@ export interface DiaryEntry {
   storyId?: string;
 }
 
+export interface StoryComment {
+  id: string;
+  author: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    city?: string;
+  };
+  text: string;
+  createdAt: string;
+}
+
 export interface Story {
   id: string;
   slug: string;
@@ -146,7 +158,9 @@ export interface Story {
   author: User;
   entries?: DiaryEntry[];
   likes: number;
+  likedBy?: string[];
   comments: number;
+  commentsList?: StoryComment[];
   views: number;
   readTimeMins: number;
   visibility?: 'public' | 'private';
