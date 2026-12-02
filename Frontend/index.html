@@ -145,38 +145,49 @@
         animation: tb-cloud-float 4.2s ease-in-out infinite;
       }
 
-      .tb-trail-flow {
-        animation: tb-trail-dash 0.9s linear infinite;
-      }
-
       .tb-flag-wave {
         transform-box: fill-box;
         transform-origin: left center;
         animation: tb-flag-flutter 1.4s ease-in-out infinite;
       }
 
+      .tb-hiker-mover {
+        animation: tb-climb-steps 2.4s linear infinite;
+      }
+
       .tb-hiker-body {
-        animation: tb-climb-bob 0.9s ease-in-out infinite;
+        transform-origin: 0px 0px;
+        animation: tb-climb-bob 0.6s ease-in-out infinite;
       }
 
-      .tb-leg-front {
-        transform-origin: 70px 63px;
-        animation: tb-stride-front 0.9s ease-in-out infinite;
+      .tb-thigh-front {
+        transform-origin: 0px 0px;
+        animation: tb-stride-front-hip 2.4s ease-in-out infinite;
       }
 
-      .tb-leg-back {
-        transform-origin: 68px 63px;
-        animation: tb-stride-back 0.9s ease-in-out infinite;
+      .tb-knee-front {
+        transform-origin: 0px 10.5px;
+        animation: tb-stride-front-knee 2.4s ease-in-out infinite;
+      }
+
+      .tb-thigh-back {
+        transform-origin: -2px 0px;
+        animation: tb-stride-back-hip 2.4s ease-in-out infinite;
+      }
+
+      .tb-knee-back {
+        transform-origin: 0px 10.5px;
+        animation: tb-stride-back-knee 2.4s ease-in-out infinite;
       }
 
       .tb-arm-pole {
-        transform-origin: 72px 49px;
-        animation: tb-pole-swing 0.9s ease-in-out infinite;
+        transform-origin: 2px -13px;
+        animation: tb-pole-swing 2.4s ease-in-out infinite;
       }
 
       .tb-pack-bob {
-        transform-origin: 62px 54px;
-        animation: tb-pack-bounce 0.9s ease-in-out infinite;
+        transform-origin: -5px -9px;
+        animation: tb-pack-bounce 0.6s ease-in-out infinite;
       }
 
       .tb-loader-brand {
@@ -233,41 +244,70 @@
         50% { transform: translateX(6px); }
       }
 
-      @keyframes tb-trail-dash {
-        0% { stroke-dashoffset: 0; }
-        100% { stroke-dashoffset: 16; }
-      }
-
       @keyframes tb-flag-flutter {
         0%, 100% { transform: skewY(0deg) scaleX(1); }
         50% { transform: skewY(-6deg) scaleX(0.92); }
       }
 
+      @keyframes tb-climb-steps {
+        0%   { transform: translate(40px, 82px); opacity: 1; }
+        11%  { transform: translate(44px, 80px); opacity: 1; }
+        22%  { transform: translate(51px, 73px); opacity: 1; }
+        33%  { transform: translate(55px, 71px); opacity: 1; }
+        44%  { transform: translate(62px, 64px); opacity: 1; }
+        55%  { transform: translate(66px, 62px); opacity: 1; }
+        66%  { transform: translate(73px, 55px); opacity: 1; }
+        77%  { transform: translate(77px, 53px); opacity: 1; }
+        88%  { transform: translate(84px, 46px); opacity: 1; }
+        93%  { transform: translate(85px, 45px); opacity: 0; }
+        95%  { transform: translate(39px, 83px); opacity: 0; }
+        100% { transform: translate(40px, 82px); opacity: 1; }
+      }
+
       @keyframes tb-climb-bob {
-        0%, 100% { transform: translate(0px, 0px); }
-        25% { transform: translate(1.5px, -2.5px); }
-        50% { transform: translate(0px, -0.5px); }
-        75% { transform: translate(1.5px, -2.5px); }
+        0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+        45% { transform: translate(0.5px, 1.5px) rotate(4deg); }
+        75% { transform: translate(0px, -1.5px) rotate(-1deg); }
       }
 
-      @keyframes tb-stride-front {
-        0%, 100% { transform: rotate(10deg); }
-        50% { transform: rotate(-16deg); }
+      @keyframes tb-stride-front-hip {
+        0%, 44%, 88%, 100% { transform: rotate(12deg); }
+        11%, 55% { transform: rotate(-66deg); }
+        22%, 66% { transform: rotate(-28deg); }
+        33%, 77% { transform: rotate(-2deg); }
       }
 
-      @keyframes tb-stride-back {
-        0%, 100% { transform: rotate(-14deg); }
-        50% { transform: rotate(12deg); }
+      @keyframes tb-stride-front-knee {
+        0%, 44%, 88%, 100% { transform: rotate(14deg); }
+        11%, 55% { transform: rotate(78deg); }
+        22%, 66% { transform: rotate(28deg); }
+        33%, 77% { transform: rotate(6deg); }
+      }
+
+      @keyframes tb-stride-back-hip {
+        0%, 44%, 88%, 100% { transform: rotate(-22deg); }
+        11%, 55% { transform: rotate(8deg); }
+        22%, 66% { transform: rotate(16deg); }
+        33%, 77% { transform: rotate(-64deg); }
+      }
+
+      @keyframes tb-stride-back-knee {
+        0%, 44%, 88%, 100% { transform: rotate(22deg); }
+        11%, 55% { transform: rotate(8deg); }
+        22%, 66% { transform: rotate(18deg); }
+        33%, 77% { transform: rotate(76deg); }
       }
 
       @keyframes tb-pole-swing {
-        0%, 100% { transform: rotate(-10deg); }
-        50% { transform: rotate(12deg); }
+        0%, 44%, 88%, 100% { transform: rotate(-16deg); }
+        11%, 55% { transform: rotate(12deg); }
+        22%, 66% { transform: rotate(2deg); }
+        33%, 77% { transform: rotate(-22deg); }
       }
 
       @keyframes tb-pack-bounce {
-        0%, 100% { transform: rotate(-2deg); }
-        50% { transform: rotate(2deg); }
+        0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
+        50% { transform: rotate(3deg) translateY(-1.2px); }
       }
 
       @keyframes tb-dot-bounce {
@@ -278,15 +318,21 @@
       @media (prefers-reduced-motion: reduce) {
         .tb-sun-pulse,
         .tb-cloud-drift,
-        .tb-trail-flow,
         .tb-flag-wave,
+        .tb-hiker-mover,
         .tb-hiker-body,
-        .tb-leg-front,
-        .tb-leg-back,
+        .tb-thigh-front,
+        .tb-knee-front,
+        .tb-thigh-back,
+        .tb-knee-back,
         .tb-arm-pole,
         .tb-pack-bob,
         .tb-dots span {
           animation: none !important;
+        }
+        .tb-hiker-mover {
+          transform: translate(62px, 64px);
+          opacity: 1;
         }
       }
     </style>
@@ -308,50 +354,58 @@
           <!-- Distant Mountain Ridge -->
           <path d="M22 118L58 64L88 98L114 72L158 118H22Z" fill="#6EE7B7" fill-opacity="0.7" />
 
-          <!-- Primary Hero Mountain -->
-          <path d="M22 122L126 36L160 122H22Z" fill="#0D5A46" />
-          <path d="M126 36L107 52L118 55L126 47L135 57L141 51L126 36Z" fill="#ECFDF5" />
+          <!-- Primary Hero Mountain with Stepped Trail Silhouette -->
+          <path d="M24 122V113H35V104H46V95H57V86H68V77H79V68H90V59H101V50H112L126 36L160 122H24Z" fill="#0D5A46" />
+          <path d="M126 36L111 49.5L118 55L126 47L135 57L141 51L126 36Z" fill="#ECFDF5" />
 
           <!-- Summit Flag -->
           <line x1="126" y1="36" x2="126" y2="19" stroke="#064E3B" stroke-width="2" stroke-linecap="round" />
           <path class="tb-flag-wave" d="M126 19L140 23.5L126 28V19Z" fill="#84CC16" />
 
-          <!-- Animated Uphill Trail Path -->
-          <line class="tb-trail-flow" x1="25" y1="121" x2="122" y2="40" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 4" />
+          <!-- Crisp Carved Mountain Steps Highlight -->
+          <path d="M24 121V113H35V104H46V95H57V86H68V77H79V68H90V59H101V50H112" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
 
-          <!-- Animated Hiker with Backpack Climbing the Mountain -->
-          <g class="tb-hiker-body">
-            <!-- Back Leg -->
-            <g class="tb-leg-back">
-              <path d="M68 63L63 74L59 83" stroke="#064E3B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M57 83H63" stroke="#84CC16" stroke-width="2.5" stroke-linecap="round" />
-            </g>
+          <!-- Animated Hiker with Backpack Stepping Up the Mountain Steps -->
+          <g class="tb-hiker-mover" transform="translate(40, 82)">
+            <g class="tb-hiker-body">
+              <!-- Back Leg (Articulated Hip + Knee) -->
+              <g class="tb-thigh-back" transform="translate(-2, 0)">
+                <path d="M0 0L0 10.5" stroke="#064E3B" stroke-width="3.6" stroke-linecap="round" />
+                <g class="tb-knee-back" transform="translate(0, 10.5)">
+                  <path d="M0 0L0 9.5" stroke="#064E3B" stroke-width="3.2" stroke-linecap="round" />
+                  <path d="M-1 9.5H4.5" stroke="#84CC16" stroke-width="2.5" stroke-linecap="round" />
+                </g>
+              </g>
 
-            <!-- Hiking Backpack (with top sleeping-roll highlight & strap) -->
-            <g class="tb-pack-bob">
-              <rect x="53" y="45" width="12" height="17" rx="3.5" fill="#159B6F" stroke="#064E3B" stroke-width="1.8" />
-              <rect x="53" y="43" width="12" height="5" rx="2.2" fill="#84CC16" stroke="#064E3B" stroke-width="1.5" />
-              <line x1="62" y1="48" x2="68" y2="57" stroke="#BEF264" stroke-width="1.6" stroke-linecap="round" />
-            </g>
+              <!-- Hiking Backpack (with sleeping-roll top & strap) -->
+              <g class="tb-pack-bob">
+                <rect x="-15" y="-18" width="11.5" height="16.5" rx="3.4" fill="#159B6F" stroke="#064E3B" stroke-width="1.8" />
+                <rect x="-15" y="-20" width="11.5" height="4.8" rx="2.2" fill="#84CC16" stroke="#064E3B" stroke-width="1.5" />
+                <line x1="-6" y1="-15" x2="0" y2="-6" stroke="#BEF264" stroke-width="1.6" stroke-linecap="round" />
+              </g>
 
-            <!-- Front Leg -->
-            <g class="tb-leg-front">
-              <path d="M71 63L78 70L79 79" stroke="#064E3B" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M77 79H83" stroke="#84CC16" stroke-width="2.5" stroke-linecap="round" />
-            </g>
+              <!-- Front Leg (Articulated Hip + Knee Lifting onto Step Above) -->
+              <g class="tb-thigh-front">
+                <path d="M0 0L0 10.5" stroke="#064E3B" stroke-width="3.9" stroke-linecap="round" />
+                <g class="tb-knee-front" transform="translate(0, 10.5)">
+                  <path d="M0 0L0 9.5" stroke="#064E3B" stroke-width="3.5" stroke-linecap="round" />
+                  <path d="M-1 9.5H5" stroke="#84CC16" stroke-width="2.6" stroke-linecap="round" />
+                </g>
+              </g>
 
-            <!-- Torso -->
-            <path d="M66 63L69 47C69.4 45 72.5 45 73.2 47.2L72.5 63H66Z" fill="#064E3B" />
+              <!-- Torso -->
+              <path d="M-3 0L0 -15.5C0.4 -17.5 3.6 -17.5 4.2 -15.2L3.5 0H-3Z" fill="#064E3B" />
 
-            <!-- Head & Explorer Cap -->
-            <circle cx="72.5" cy="39.5" r="4.6" fill="#064E3B" />
-            <path d="M70 36C72 34.5 76 35 78.5 37.5L74 37.5Z" fill="#159B6F" />
+              <!-- Head & Explorer Cap -->
+              <circle cx="3.2" cy="-22.5" r="4.5" fill="#064E3B" />
+              <path d="M0.8 -25.8C2.8 -27.3 6.8 -26.8 9.2 -24.4L4.8 -24.4Z" fill="#159B6F" />
 
-            <!-- Front Arm + Trekking Pole -->
-            <g class="tb-arm-pole">
-              <path d="M72 49L79 54L84 52" stroke="#064E3B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-              <line x1="84" y1="49" x2="87" y2="71" stroke="#064E3B" stroke-width="1.8" stroke-linecap="round" />
-              <line x1="85.2" y1="67" x2="88.2" y2="66.5" stroke="#84CC16" stroke-width="1.5" stroke-linecap="round" />
+              <!-- Front Arm + Trekking Pole -->
+              <g class="tb-arm-pole">
+                <path d="M2 -13L9.5 -8.5L14 -11" stroke="#064E3B" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="14" y1="-13.5" x2="17" y2="8.5" stroke="#064E3B" stroke-width="1.8" stroke-linecap="round" />
+                <line x1="15.2" y1="4.5" x2="18.2" y2="4" stroke="#84CC16" stroke-width="1.5" stroke-linecap="round" />
+              </g>
             </g>
           </g>
 
