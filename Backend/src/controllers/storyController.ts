@@ -123,6 +123,7 @@ export const getStories = async (
       Story.countDocuments(query),
     ]);
 
+    res.setHeader('Cache-Control', 'no-store');
     sendSuccess(res, stories, 'Stories retrieved successfully', 200, {
       page: pageNum,
       limit: limitNum,
@@ -158,11 +159,15 @@ export const getStoryBySlug = async (
       }
     }
 
-    // Increment views asynchronously
-    story.views += 1;
-    await story.save();
+    // Increment views atomically on each view and bypass stale caching
+    const updatedStory = await Story.findOneAndUpdate(
+      { _id: story._id },
+      { $inc: { views: 1 } },
+      { new: true }
+    );
 
-    sendSuccess(res, story);
+    res.setHeader('Cache-Control', 'no-store');
+    sendSuccess(res, updatedStory || story);
   } catch (error) {
     next(error);
   }
@@ -192,6 +197,11 @@ export const createStory = async (
       ...body,
       id: `story_${timestamp}`,
       slug,
+      likes: 0,
+      likedBy: [],
+      comments: 0,
+      commentsList: [],
+      views: 0,
       author: {
         id: req.user.id,
         name: req.user.name,

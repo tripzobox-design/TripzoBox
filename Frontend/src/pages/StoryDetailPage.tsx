@@ -27,6 +27,15 @@ import { Avatar } from '../components/ui/Avatar';
 import { StoryCard } from '../components/feature/StoryCard';
 import { SafeImage } from '../components/common/SafeImage';
 
+const formatViewsCount = (count?: number): string => {
+  const views = Math.max(0, Math.floor(count ?? 0));
+  if (views < 1000) return String(views);
+  if (views < 1_000_000) {
+    return `${(views / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  }
+  return `${(views / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+};
+
 const formatCommentTime = (iso?: string): string => {
   if (!iso) return 'Just now';
   const parsed = new Date(iso);
@@ -398,9 +407,13 @@ export const StoryDetailPage: React.FC = () => {
                 <MessageSquare className="w-4 h-4 text-text-subtle" />
                 <span>{commentsCountDisplay}</span>
               </button>
-              <span className="flex items-center gap-1.5">
+              <span
+                className="flex items-center gap-1.5"
+                data-testid="story-views-count"
+                title={`${story.views ?? 0} ${(story.views ?? 0) === 1 ? 'view' : 'views'}`}
+              >
                 <Eye className="w-4 h-4 text-text-subtle" />
-                <span>{((story.views ?? 0) / 1000).toFixed(1)}K</span>
+                <span>{formatViewsCount(story.views)}</span>
               </span>
             </div>
 

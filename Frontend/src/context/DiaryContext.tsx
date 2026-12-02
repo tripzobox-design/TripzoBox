@@ -103,13 +103,24 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .getStories()
       .then((serverStories) => {
         if (active && Array.isArray(serverStories)) {
-          const cleanStories = serverStories.filter((s: Story) => !isDemoStory(s));
-          setStories(cleanStories);
-          if (cleanStories.length === 0) {
-            safeStorage.removeItem('tripzobox_stories');
-          } else {
-            safeStorage.setJSON('tripzobox_stories', cleanStories);
-          }
+          const filtered = serverStories.filter((s: Story) => !isDemoStory(s));
+          setStories((prev) => {
+            const byId = new Map(prev.map((item) => [item.id, item]));
+            const merged = filtered.map((serverItem: Story) => {
+              const localItem = byId.get(serverItem.id);
+              if (!localItem) return serverItem;
+              return {
+                ...serverItem,
+                views: Math.max(serverItem.views ?? 0, localItem.views ?? 0),
+              };
+            });
+            if (merged.length === 0) {
+              safeStorage.removeItem('tripzobox_stories');
+            } else {
+              safeStorage.setJSON('tripzobox_stories', merged);
+            }
+            return merged;
+          });
         }
       })
       .catch(() => {});
@@ -168,10 +179,10 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       id: tempId,
       slug: slug || `story-${Date.now()}`,
       author: user,
-      likes: 1,
+      likes: 0,
       comments: 0,
       commentsList: [],
-      views: 12,
+      views: 0,
     };
 
     setStories((prev) => [newStory, ...prev]);

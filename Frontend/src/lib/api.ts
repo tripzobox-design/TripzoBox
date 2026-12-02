@@ -469,7 +469,7 @@ export const storiesApi = {
   },
 
   getStoryBySlug: async (slug: string) => {
-    const res = await api.get(`/stories/${slug}`);
+    const res = await api.get(`/stories/${encodeURIComponent(slug)}`);
     return res.data;
   },
 

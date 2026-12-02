@@ -211,4 +211,26 @@ describe('TripzoBox Story Comments & Interactions API Tests', () => {
     expect(unlikeRes.body.data.liked).toBe(false);
     expect(unlikeRes.body.data.likes).toBe(0);
   });
+
+  it('atomically increments view count when public stories are viewed and leaves private blocked views untouched', async () => {
+    await Story.updateOne({ id: publicStoryId }, { $set: { views: 0 } });
+    await Story.updateOne({ id: privateStoryId }, { $set: { views: 0 } });
+
+    const firstView = await request(app).get(`/api/v1/stories/${publicStorySlug}`);
+    expect(firstView.status).toBe(200);
+    expect(firstView.headers['cache-control']).toBe('no-store');
+    expect(firstView.body.data.views).toBe(1);
+
+    const secondView = await request(app).get(`/api/v1/stories/${publicStoryId}`);
+    expect(secondView.status).toBe(200);
+    expect(secondView.body.data.views).toBe(2);
+
+    const blockedPrivateView = await request(app)
+      .get(`/api/v1/stories/${privateStoryId}`)
+      .set('Authorization', `Bearer ${readerToken}`);
+    expect(blockedPrivateView.status).toBe(403);
+
+    const storedPrivate = await Story.findOne({ id: privateStoryId });
+    expect(storedPrivate?.views).toBe(0);
+  });
 });
