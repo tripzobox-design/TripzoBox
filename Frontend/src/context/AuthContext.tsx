@@ -98,7 +98,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       try {
         const fetchedUser = await authApi.getMe();
-        if (active && fetchedUser) {
+        if (!active) return;
+        if (fetchedUser) {
           setUser(sanitizeUser(fetchedUser));
           setIsLoggedIn(true);
           return;
@@ -106,6 +107,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         // Session invalid or not yet established
       }
+
+      if (!active) return;
 
       if (token) {
         localStorage.removeItem('tripzobox_token');

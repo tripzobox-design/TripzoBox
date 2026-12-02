@@ -595,12 +595,137 @@ export const updateTrip = async (
       return;
     }
 
-    if (trip.leader.id !== req.user.id && req.user.role !== 'admin') {
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    if (trip.leader.id !== req.user.id && !isAdmin) {
       sendError(res, 'Only the trip leader can update this trip', 403);
       return;
     }
 
-    Object.assign(trip, req.body);
+    const body = req.body || {};
+
+    if (typeof body.name === 'string') {
+      const cleanName = body.name.trim();
+      if (!cleanName) {
+        sendError(res, 'Trip name cannot be empty', 400);
+        return;
+      }
+      trip.name = cleanName;
+    }
+
+    if (typeof body.destination === 'string') {
+      const cleanDest = body.destination.trim();
+      if (!cleanDest) {
+        sendError(res, 'Destination cannot be empty', 400);
+        return;
+      }
+      trip.destination = cleanDest;
+    }
+
+    if (typeof body.startCity === 'string' && body.startCity.trim()) {
+      trip.startCity = body.startCity.trim();
+    }
+    if (typeof body.startDate === 'string' && body.startDate.trim()) {
+      trip.startDate = body.startDate.trim();
+    }
+    if (typeof body.endDate === 'string' && body.endDate.trim()) {
+      trip.endDate = body.endDate.trim();
+    }
+    if (body.durationDays !== undefined) {
+      const dur = Number(body.durationDays);
+      if (!Number.isNaN(dur) && dur >= 1) {
+        trip.durationDays = Math.floor(dur);
+      }
+    }
+    if (body.budgetPerPerson !== undefined) {
+      const budget = Number(body.budgetPerPerson);
+      if (!Number.isNaN(budget) && budget >= 0) {
+        trip.budgetPerPerson = budget;
+      }
+    }
+    if (body.maxMembers !== undefined) {
+      const nextMax = Math.floor(Number(body.maxMembers));
+      if (Number.isNaN(nextMax) || nextMax < Math.max(2, trip.members.length)) {
+        sendError(
+          res,
+          `Maximum group capacity must be at least ${Math.max(2, trip.members.length)} (current joined members)`,
+          400
+        );
+        return;
+      }
+      trip.maxMembers = nextMax;
+      trip.spotsLeft = Math.max(0, nextMax - trip.members.length);
+    }
+
+    if (typeof body.description === 'string' && body.description.trim()) {
+      trip.description = body.description.trim();
+    }
+    if (typeof body.tripType === 'string' && body.tripType.trim()) {
+      trip.tripType = body.tripType.trim();
+    }
+    if (typeof body.travelStyle === 'string' && body.travelStyle.trim()) {
+      trip.travelStyle = body.travelStyle.trim();
+    }
+    if (['easy', 'medium', 'hard'].includes(body.difficulty)) {
+      trip.difficulty = body.difficulty;
+    }
+    if (['public', 'private'].includes(body.roomType)) {
+      trip.roomType = body.roomType;
+    }
+    if (['open', 'full', 'closed', 'draft'].includes(body.status)) {
+      trip.status = body.status;
+    }
+
+    if (Array.isArray(body.preferences)) {
+      trip.preferences = body.preferences.map((p: unknown) => String(p).trim()).filter(Boolean);
+      if (!Array.isArray(body.highlights)) {
+        trip.highlights = trip.preferences;
+      }
+    }
+    if (Array.isArray(body.highlights)) {
+      trip.highlights = body.highlights.map((h: unknown) => String(h).trim()).filter(Boolean);
+    }
+    if (Array.isArray(body.inclusions)) {
+      trip.inclusions = body.inclusions.map((i: unknown) => String(i).trim()).filter(Boolean);
+    }
+    if (Array.isArray(body.rules)) {
+      trip.rules = body.rules.map((r: unknown) => String(r).trim()).filter(Boolean);
+    }
+    if (Array.isArray(body.languages)) {
+      trip.languages = body.languages.map((l: unknown) => String(l).trim()).filter(Boolean);
+    }
+    if (Array.isArray(body.itinerary)) {
+      trip.itinerary = body.itinerary;
+    }
+    if (body.contactInformation && typeof body.contactInformation === 'object') {
+      (trip as any).contactInformation = {
+        email: typeof body.contactInformation.email === 'string' ? body.contactInformation.email.trim() : undefined,
+        phone: typeof body.contactInformation.phone === 'string' ? body.contactInformation.phone.trim() : undefined,
+      };
+    }
+
+    if (Array.isArray(body.galleryImages) || typeof body.coverImageUrl === 'string') {
+      const nextGallery = Array.isArray(body.galleryImages)
+        ? Array.from(
+            new Set(
+              body.galleryImages
+                .map((u: unknown) => (typeof u === 'string' ? u.trim() : ''))
+                .filter(Boolean)
+            )
+          )
+        : Array.isArray(trip.galleryImages)
+          ? [...trip.galleryImages]
+          : [];
+
+      const incomingCover =
+        typeof body.coverImageUrl === 'string' ? body.coverImageUrl.trim() : trip.coverImageUrl;
+
+      const resolvedCover = incomingCover || nextGallery[0] || '';
+      trip.coverImageUrl = resolvedCover;
+      trip.galleryImages = resolvedCover
+        ? Array.from(new Set([resolvedCover, ...nextGallery]))
+        : nextGallery;
+    }
+
     await trip.save();
 
     sendSuccess(res, trip, 'Trip updated successfully');

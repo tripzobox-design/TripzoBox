@@ -32,7 +32,7 @@ import confetti from 'canvas-confetti';
 import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { vaultApi } from '../lib/api';
+import { uploadMediaFile } from '../lib/media';
 import { SafeImage } from '../components/common/SafeImage';
 
 type CreateTripStep = 1 | 2 | 3;
@@ -190,28 +190,13 @@ export const CreateTripPage: React.FC = () => {
     const newUploadedUrls: string[] = [];
 
     for (const file of imageFiles) {
-      // 1. Try uploading to backend /api/v1/upload via vaultApi.uploadFile
       try {
-        const uploadRes = await vaultApi.uploadFile(file);
-        if (uploadRes && uploadRes.url) {
-          newUploadedUrls.push(uploadRes.url);
-          continue;
+        const uploadedUrl = await uploadMediaFile(file);
+        if (uploadedUrl) {
+          newUploadedUrls.push(uploadedUrl);
         }
       } catch (err) {
-        console.warn('Backend upload failed, falling back to local file preview:', err);
-      }
-
-      // 2. Fallback to FileReader Data URL if offline or network failure
-      try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-        newUploadedUrls.push(dataUrl);
-      } catch (readErr) {
-        console.error('Failed to read image file:', readErr);
+        console.warn('Trip image upload failed:', err);
       }
     }
 

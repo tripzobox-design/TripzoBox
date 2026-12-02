@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Trash2,
   Loader2,
+  Pencil,
 } from 'lucide-react';
 import { Trip } from '../../types';
 import { useTrips } from '../../context/TripsContext';
@@ -62,8 +63,25 @@ export const TripCard: React.FC<TripCardProps> = ({
   const isInApp = location.pathname.startsWith('/app');
   const targetPath = isInApp ? `/app/trips/${trip.id}` : `/trips/${trip.id}`;
 
-  const isMyTrip = Boolean(user && (trip.leader?.id === user.id || trip.leader?.email === user.email));
+  const isMyTrip = Boolean(
+    user &&
+      ((trip.leader?.id && user.id && trip.leader.id === user.id) ||
+        (trip.leader?.email && user.email && trip.leader.email.toLowerCase() === user.email.toLowerCase()))
+  );
   const canShowDelete = Boolean(showDeleteButton || (onDelete && isMyTrip));
+  const coverSrc = trip.coverImageUrl || trip.galleryImages?.[0] || '';
+  const handleEditTrip = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigate(`${targetPath}?edit=1`);
+  };
+  const renderCoverFallback = (compact?: boolean) => (
+    <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-950 text-emerald-100/90 p-2 text-center">
+      <Compass className={`${compact ? 'w-5 h-5' : 'w-7 h-7'} text-emerald-300/85 shrink-0`} />
+      <span className={`${compact ? 'text-[9px]' : 'text-[11px]'} font-semibold leading-tight line-clamp-1 max-w-full`}>
+        {trip.destination || trip.name}
+      </span>
+    </div>
+  );
 
   const badgeText = trip.badge || (trip.tripType === 'solo' ? 'Solo Friendly' : trip.tripType === 'couple' ? 'Couple Friendly' : 'Group Trip');
   const ratingValue = trip.rating || 4.8;
@@ -83,11 +101,12 @@ export const TripCard: React.FC<TripCardProps> = ({
       {/* Left: Thumbnail matching Trip Diary */}
       <div className="relative w-20 min-[360px]:w-24 min-[400px]:w-28 h-24 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-200 shadow-2xs">
         <SafeImage
-          src={trip.coverImageUrl}
+          src={coverSrc}
           alt={trip.name}
           containerClassName="w-full h-full"
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
+          fallback={renderCoverFallback(true)}
         />
 
         {/* Mini Type Badge */}
@@ -184,6 +203,18 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto shrink-0">
+            {isMyTrip && (
+              <button
+                type="button"
+                onClick={handleEditTrip}
+                className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[10px] py-1 px-2 rounded-lg transition-all border border-emerald-200/80 active:scale-95 cursor-pointer"
+                title="Edit this trip"
+                aria-label="Edit this trip"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+            )}
             {canShowDelete && (
               <button
                 type="button"
@@ -233,11 +264,12 @@ export const TripCard: React.FC<TripCardProps> = ({
           {/* Landscape Thumbnail (Matching Diary Screen) */}
           <div className="relative w-28 h-24 sm:w-40 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
             <SafeImage
-              src={trip.coverImageUrl}
+              src={coverSrc}
               alt={trip.name}
               containerClassName="w-full h-full"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
+              fallback={renderCoverFallback(true)}
             />
 
             {/* Type Mini Badge */}
@@ -389,6 +421,17 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {isMyTrip && (
+              <button
+                type="button"
+                onClick={handleEditTrip}
+                className="inline-flex items-center justify-center gap-1 text-emerald-700 hover:text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/90 font-semibold text-xs py-2 px-3 rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
+                title="Edit this trip"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
             {canShowDelete && (
               <button
                 type="button"
@@ -440,11 +483,12 @@ export const TripCard: React.FC<TripCardProps> = ({
       {/* 1. Cover Image with Badge & Bookmark */}
       <div className="relative w-full aspect-[16/10] overflow-hidden bg-gray-100">
         <SafeImage
-          src={trip.coverImageUrl}
+          src={coverSrc}
           alt={trip.name}
           containerClassName="w-full h-full"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
+          fallback={renderCoverFallback(false)}
         />
 
         {/* Top-Left Category Badge */}
@@ -557,6 +601,17 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0 justify-end">
+            {isMyTrip && (
+              <button
+                type="button"
+                onClick={handleEditTrip}
+                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 font-semibold text-[11px] sm:text-xs py-1.5 sm:py-2 px-2.5 rounded-lg sm:rounded-xl flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer"
+                title="Edit this trip"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+            )}
             {canShowDelete && (
               <button
                 type="button"

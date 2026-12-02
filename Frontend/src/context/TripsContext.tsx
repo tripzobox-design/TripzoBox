@@ -318,12 +318,11 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateTripDetails = async (tripId: string, updates: Partial<Trip>) => {
+    const updatedTrip = await tripsApi.updateTrip(tripId, updates);
+    const merged = updatedTrip && updatedTrip.id ? updatedTrip : updates;
     setTrips((prevTrips) =>
-      prevTrips.map((t) => (t.id === tripId ? { ...t, ...updates } : t))
+      prevTrips.map((t) => (t.id === tripId ? { ...t, ...merged } : t))
     );
-    try {
-      await tripsApi.updateTrip(tripId, updates);
-    } catch {}
   };
 
   const deleteTrip = async (tripId: string) => {
