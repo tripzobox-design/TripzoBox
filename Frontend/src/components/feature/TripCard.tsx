@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -20,6 +20,7 @@ import { useTrips } from '../../context/TripsContext';
 import { useAuth } from '../../context/AuthContext';
 import { SafeImage } from '../common/SafeImage';
 import { Avatar } from '../ui/Avatar';
+import { DeleteTripModal } from './DeleteTripModal';
 
 export interface TripCardProps {
   trip: Trip;
@@ -68,11 +69,20 @@ export const TripCard: React.FC<TripCardProps> = ({
       ((trip.leader?.id && user.id && trip.leader.id === user.id) ||
         (trip.leader?.email && user.email && trip.leader.email.toLowerCase() === user.email.toLowerCase()))
   );
-  const canShowDelete = Boolean(showDeleteButton || (onDelete && isMyTrip));
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const canShowDelete = Boolean(showDeleteButton || isMyTrip);
   const coverSrc = trip.coverImageUrl || trip.galleryImages?.[0] || '';
   const handleEditTrip = (e: React.MouseEvent) => {
     e.stopPropagation();
     navigate(`${targetPath}?edit=1`);
+  };
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onDelete) {
+      onDelete(trip);
+    } else {
+      setIsDeleteModalOpen(true);
+    }
   };
   const renderCoverFallback = (compact?: boolean) => (
     <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-950 text-emerald-100/90 p-2 text-center">
@@ -82,6 +92,16 @@ export const TripCard: React.FC<TripCardProps> = ({
       </span>
     </div>
   );
+
+  const deleteModalElement = !onDelete && canShowDelete ? (
+    <div onClick={(e) => e.stopPropagation()}>
+      <DeleteTripModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        trip={trip}
+      />
+    </div>
+  ) : null;
 
   const badgeText = trip.badge || (trip.tripType === 'solo' ? 'Solo Friendly' : trip.tripType === 'couple' ? 'Couple Friendly' : 'Group Trip');
   const ratingValue = trip.rating || 4.8;
@@ -219,10 +239,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete?.(trip);
-                }}
+                onClick={handleDeleteClick}
                 className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-[10px] py-1 px-1.5 rounded-lg transition-all border border-red-200/80 active:scale-95 cursor-pointer disabled:opacity-50"
                 title="Delete this trip"
                 aria-label="Delete this trip"
@@ -260,7 +277,7 @@ export const TripCard: React.FC<TripCardProps> = ({
           onClick={() => navigate(targetPath)}
           className="hidden sm:flex group relative flex-row items-center justify-between p-3.5 sm:p-5 bg-white rounded-2xl border border-gray-200/90 shadow-subtle hover:shadow-card hover:border-emerald-500/40 transition-all duration-200 gap-3.5 sm:gap-5 text-left cursor-pointer w-full"
         >
-        <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1 w-full">
+        <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
           {/* Landscape Thumbnail (Matching Diary Screen) */}
           <div className="relative w-28 h-24 sm:w-40 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
             <SafeImage
@@ -301,7 +318,7 @@ export const TripCard: React.FC<TripCardProps> = ({
           <div className="min-w-0 flex-1">
             {/* Row 1: Title & Rating */}
             <div className="flex items-start justify-between gap-2">
-              <h4 className="font-heading font-bold text-sm sm:text-base text-gray-900 group-hover:text-primary transition-colors line-clamp-1 flex-1">
+              <h4 className="font-heading font-bold text-sm sm:text-base text-gray-900 group-hover:text-primary transition-colors line-clamp-1 min-w-0 flex-1">
                 {trip.name}
               </h4>
 
@@ -359,7 +376,7 @@ export const TripCard: React.FC<TripCardProps> = ({
         </div>
 
         {/* Center Highlights & Inclusions (Desktop View - prevents empty space) */}
-        <div className="hidden lg:flex flex-col justify-center px-4 sm:px-6 py-1 border-t lg:border-t-0 lg:border-l lg:border-r border-gray-100 shrink-0 min-w-[220px] max-w-xs space-y-2 text-left">
+        <div className="hidden xl:flex flex-col justify-center px-4 py-1 border-l border-r border-gray-100 shrink-0 w-[195px] space-y-2 text-left">
           {/* Key Inclusions */}
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
@@ -412,7 +429,7 @@ export const TripCard: React.FC<TripCardProps> = ({
         </div>
 
         {/* Action & Price Footer (Desktop: Right column, Mobile: Bottom row) */}
-        <div className="flex items-center justify-between sm:flex-col sm:items-end sm:justify-center gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-gray-100 shrink-0 sm:min-w-[150px]">
+        <div className="flex items-center justify-between sm:flex-col sm:items-end sm:justify-center gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-gray-100 shrink-0 sm:w-[155px]">
           <div className="flex items-baseline gap-1">
             <span className="font-heading font-extrabold text-sm sm:text-base text-gray-900">
               ₹{trip.budgetPerPerson.toLocaleString()}
@@ -420,52 +437,54 @@ export const TripCard: React.FC<TripCardProps> = ({
             <span className="text-[10px] text-gray-400 font-normal">/person</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isMyTrip && (
-              <button
-                type="button"
-                onClick={handleEditTrip}
-                className="inline-flex items-center justify-center gap-1 text-emerald-700 hover:text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/90 font-semibold text-xs py-2 px-3 rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
-                title="Edit this trip"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-            )}
-            {canShowDelete && (
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete?.(trip);
-                }}
-                className="inline-flex items-center justify-center gap-1 text-red-600 hover:text-red-700 bg-red-50/80 hover:bg-red-100 border border-red-200/90 font-semibold text-xs py-2 px-3 rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
-                title="Delete this trip"
-              >
-                {isDeleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
-                )}
-                <span>Delete</span>
-              </button>
-            )}
-
+          <div className="flex flex-col items-end gap-1.5 w-auto sm:w-full">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 navigate(targetPath);
               }}
-              className="inline-flex items-center justify-center gap-1.5 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
+              className="w-full inline-flex items-center justify-center gap-1.5 bg-[#0D5A46] hover:bg-emerald-800 text-white font-semibold text-xs py-2 px-3.5 rounded-xl transition-all shadow-2xs cursor-pointer active:scale-95"
             >
               <span>View Trip</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
+
+            {(isMyTrip || canShowDelete) && (
+              <div className="flex items-center justify-end gap-1.5 w-full">
+                {isMyTrip && (
+                  <button
+                    type="button"
+                    onClick={handleEditTrip}
+                    className="flex-1 inline-flex items-center justify-center gap-1 text-emerald-700 hover:text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/90 font-semibold text-[11px] py-1.5 px-2.5 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95"
+                    title="Edit this trip"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
+                {canShowDelete && (
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={handleDeleteClick}
+                    className="flex-1 inline-flex items-center justify-center gap-1 text-red-600 hover:text-red-700 bg-red-50/80 hover:bg-red-100 border border-red-200/90 font-semibold text-[11px] py-1.5 px-2.5 rounded-lg transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
+                    title="Delete this trip"
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3 h-3" />
+                    )}
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+      {deleteModalElement}
       </>
     );
   }
@@ -616,10 +635,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete?.(trip);
-                }}
+                onClick={handleDeleteClick}
                 className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 font-semibold text-[11px] sm:text-xs py-1.5 sm:py-2 px-2.5 rounded-lg sm:rounded-xl flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
                 title="Delete this trip"
               >
@@ -643,6 +659,7 @@ export const TripCard: React.FC<TripCardProps> = ({
         </div>
       </div>
     </div>
+    {deleteModalElement}
     </>
   );
 };

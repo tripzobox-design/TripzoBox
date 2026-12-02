@@ -18,12 +18,14 @@ import { uploadMediaFile, resolveImageUrl } from '../../lib/media';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { SafeImage } from '../common/SafeImage';
+import { DeleteTripModal } from './DeleteTripModal';
 
 export interface EditTripModalProps {
   isOpen: boolean;
   onClose: () => void;
   trip: Trip;
   onSaved?: (updates: Partial<Trip>) => void;
+  onDeleted?: () => void;
 }
 
 const INTEREST_OPTIONS = [
@@ -42,10 +44,12 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
   onClose,
   trip,
   onSaved,
+  onDeleted,
 }) => {
   const { updateTripDetails, refreshTrips } = useTrips();
   const { success, error: toastError } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   const [name, setName] = useState(trip.name || '');
   const [destination, setDestination] = useState(trip.destination || '');
@@ -202,6 +206,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
   };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -517,7 +522,17 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => setIsDeleteConfirmOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete Trip</span>
+          </button>
+          <div className="flex items-center gap-2.5 ml-auto">
           <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
@@ -537,8 +552,20 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
           >
             {isSaving ? 'Saving Changes...' : 'Save Trip Changes'}
           </Button>
+          </div>
         </div>
       </form>
     </Modal>
+
+    <DeleteTripModal
+      isOpen={isDeleteConfirmOpen}
+      onClose={() => setIsDeleteConfirmOpen(false)}
+      trip={trip}
+      onDeleted={() => {
+        onClose();
+        onDeleted?.();
+      }}
+    />
+    </>
   );
 };

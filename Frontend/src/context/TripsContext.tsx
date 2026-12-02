@@ -326,13 +326,8 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const deleteTrip = async (tripId: string) => {
-    try {
-      await tripsApi.deleteTrip(tripId);
-    } catch (e: any) {
-      throw e;
-    } finally {
-      setTrips((prev) => prev.filter((t) => t.id !== tripId));
-    }
+    await tripsApi.deleteTrip(tripId);
+    setTrips((prev) => prev.filter((t) => t.id !== tripId));
   };
 
   const getTripById = (tripId: string) => {

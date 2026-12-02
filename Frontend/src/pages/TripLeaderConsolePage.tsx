@@ -24,6 +24,7 @@ import {
   Sparkles,
   Compass,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +35,7 @@ import { SafeImage } from '../components/common/SafeImage';
 import { Avatar } from '../components/ui/Avatar';
 import { ReportModal } from '../components/safety/ReportModal';
 import { EditTripModal } from '../components/feature/EditTripModal';
+import { DeleteTripModal } from '../components/feature/DeleteTripModal';
 
 export const TripLeaderConsolePage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
@@ -44,6 +46,7 @@ export const TripLeaderConsolePage: React.FC = () => {
   const { success, info, error } = useToast();
 
   const [isEditTripOpen, setIsEditTripOpen] = useState(false);
+  const [isDeleteTripOpen, setIsDeleteTripOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<{ id: string; name: string }>({ id: '', name: '' });
 
@@ -328,6 +331,14 @@ export const TripLeaderConsolePage: React.FC = () => {
           >
             <Pencil className="w-3.5 h-3.5" />
             Edit Trip & Photos
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsDeleteTripOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold text-center transition-colors shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Delete Trip
           </button>
           <Link
             to={`/app/trips/${trip.id}`}
@@ -1019,6 +1030,14 @@ export const TripLeaderConsolePage: React.FC = () => {
         isOpen={isEditTripOpen}
         onClose={() => setIsEditTripOpen(false)}
         trip={trip}
+        onDeleted={() => navigate('/app/trips', { replace: true })}
+      />
+
+      <DeleteTripModal
+        isOpen={isDeleteTripOpen}
+        onClose={() => setIsDeleteTripOpen(false)}
+        trip={trip}
+        onDeleted={() => navigate('/app/trips', { replace: true })}
       />
     </div>
   );

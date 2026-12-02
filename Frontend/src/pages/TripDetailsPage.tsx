@@ -38,6 +38,7 @@ import {
   X,
   Loader2,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
@@ -56,6 +57,7 @@ import { EmergencyAssistanceModal } from '../components/safety/EmergencyAssistan
 import { safetyApi, reviewsApi, tripsApi } from '../lib/api';
 import { EcommerceImageGallery } from '../components/common/EcommerceImageGallery';
 import { EditTripModal } from '../components/feature/EditTripModal';
+import { DeleteTripModal } from '../components/feature/DeleteTripModal';
 
 export const TripDetailsPage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
@@ -107,6 +109,7 @@ export const TripDetailsPage: React.FC = () => {
   const isLeader = Boolean(user?.id && trip?.leader?.id && trip.leader.id === user.id);
   const editParam = new URLSearchParams(location.search).get('edit') === '1';
   const [isEditTripOpen, setIsEditTripOpen] = useState(false);
+  const [isDeleteTripOpen, setIsDeleteTripOpen] = useState(false);
 
   useEffect(() => {
     if (editParam && isLeader) {
@@ -594,6 +597,14 @@ export const TripDetailsPage: React.FC = () => {
               >
                 <Pencil className="w-3.5 h-3.5" />
                 Edit Trip & Photos
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDeleteTripOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/20 hover:bg-red-500/35 text-red-100 border border-red-400/40 transition-all cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Trip
               </button>
               <button
                 type="button"
@@ -1751,14 +1762,23 @@ export const TripDetailsPage: React.FC = () => {
       )}
 
       {isLeader && (
-        <EditTripModal
-          isOpen={isEditTripOpen}
-          onClose={handleCloseEditTrip}
-          trip={trip}
-          onSaved={(updates) =>
-            setRemoteTrip((prev) => (prev ? { ...prev, ...updates } : prev))
-          }
-        />
+        <>
+          <EditTripModal
+            isOpen={isEditTripOpen}
+            onClose={handleCloseEditTrip}
+            trip={trip}
+            onSaved={(updates) =>
+              setRemoteTrip((prev) => (prev ? { ...prev, ...updates } : prev))
+            }
+            onDeleted={() => navigate(isInApp ? '/app/trips' : '/trips', { replace: true })}
+          />
+          <DeleteTripModal
+            isOpen={isDeleteTripOpen}
+            onClose={() => setIsDeleteTripOpen(false)}
+            trip={trip}
+            onDeleted={() => navigate(isInApp ? '/app/trips' : '/trips', { replace: true })}
+          />
+        </>
       )}
     </div>
   );

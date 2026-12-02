@@ -143,4 +143,20 @@ describe('TripzoBox Trip Editing & Photo Management Tests', () => {
     expect(promoteRes.status).toBe(200);
     expect(promoteRes.body.data.coverImageUrl).toBe('https://tripzobox.com/uploads/gallery-2.png');
   });
+
+  it('blocks non-leaders from deleting a trip and lets the trip leader delete it permanently', async () => {
+    const forbiddenDel = await request(app)
+      .delete(`/api/v1/trips/${tripId}`)
+      .set('Authorization', `Bearer ${otherToken}`);
+    expect(forbiddenDel.status).toBe(403);
+
+    const leaderDel = await request(app)
+      .delete(`/api/v1/trips/${tripId}`)
+      .set('Authorization', `Bearer ${leaderToken}`);
+    expect(leaderDel.status).toBe(200);
+    expect(leaderDel.body.success).toBe(true);
+
+    const afterDelGet = await request(app).get(`/api/v1/trips/${tripId}`);
+    expect(afterDelGet.status).toBe(404);
+  });
 });
