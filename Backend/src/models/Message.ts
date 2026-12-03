@@ -40,5 +40,9 @@ MessageSchema.pre('save', function (next) {
   next();
 });
 
+MessageSchema.index({ tripId: 1, createdAt: 1 });
+MessageSchema.index({ tripId: 1, readBy: 1 });
+MessageSchema.index({ 'sender.id': 1 });
+
 export const Message: Model<IMessage> = mongoose.model<IMessage>('Message', MessageSchema);
 

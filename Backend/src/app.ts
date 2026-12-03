@@ -1,14 +1,22 @@
 import express, { Express, Request, Response } from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
 import { config } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { sendSuccess, sendError } from './utils/response.js';
 import { MediaAsset } from './models/MediaAsset.js';
+import {
+  buildImageVariant,
+  getVariantCachePath,
+  parseVariantQuery,
+  readCachedVariant,
+} from './utils/imageOptimizer.js';
 
 // Route imports
 import authRoutes from './routes/authRoutes.js';
@@ -76,8 +84,21 @@ export const createApp = (): Express => {
         return callback(null, false);
       },
       credentials: true,
+      maxAge: 86400,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+    })
+  );
+
+  // Compress API JSON, SVG, and text responses (skip already-compressed binary uploads)
+  app.use(
+    compression({
+      level: 6,
+      threshold: 1024,
+      filter: (req, res) => {
+        if (req.path.startsWith('/uploads/')) return false;
+        return compression.filter(req, res);
+      },
     })
   );
 
@@ -91,17 +112,39 @@ export const createApp = (): Express => {
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser(config.cookieSecret));
 
-  // Serve static uploaded files from disk first, falling back to persistent MongoDB storage
-  app.use(
-    '/uploads',
-    express.static(config.uploadDir, {
-      setHeaders: (res) => {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-      },
-    })
-  );
+  const MIME_BY_EXT: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.pdf': 'application/pdf',
+  };
+
+  // Serve responsive/compressed image variants on demand (?w=400&fmt=webp&q=78) or disk static assets
+  const staticUploadsMiddleware = express.static(config.uploadDir, {
+    maxAge: '365d',
+    immutable: true,
+    setHeaders: (res) => {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  });
+
+  app.use('/uploads', (req: Request, res: Response, next) => {
+    const ext = path.extname(req.path || '').toLowerCase();
+    if (ext === '.pdf' || ext === '.gif') {
+      staticUploadsMiddleware(req, res, next);
+      return;
+    }
+    const { width, format } = parseVariantQuery(req.query, String(req.headers.accept || ''));
+    if (width > 0 || format) {
+      next();
+      return;
+    }
+    staticUploadsMiddleware(req, res, next);
+  });
 
   app.get('/uploads/:filename', async (req: Request, res: Response, next) => {
     try {
@@ -111,18 +154,167 @@ export const createApp = (): Express => {
         return;
       }
 
-      const asset = await MediaAsset.findOne({ filename }).select('mimetype data size');
+      const ext = path.extname(filename).toLowerCase();
+      const supportsTransforms = ext !== '.pdf' && ext !== '.gif';
+      const { width, quality, format } = supportsTransforms
+        ? parseVariantQuery(req.query, String(req.headers.accept || ''))
+        : { width: 0, quality: 78, format: null };
+      const isVariantRequest = supportsTransforms && (width > 0 || format !== null);
+      const diskPath = path.join(config.uploadDir, filename);
+
+      // 1. Serve cached resized/transcoded variant directly from disk if available
+      if (isVariantRequest) {
+        const inferredMime = MIME_BY_EXT[ext] || '';
+        const cacheFmt =
+          format ||
+          (inferredMime === 'image/webp'
+            ? 'webp'
+            : inferredMime === 'image/png'
+              ? 'png'
+              : inferredMime === 'image/jpeg'
+                ? 'jpeg'
+                : 'webp');
+        const cachePath = getVariantCachePath(config.uploadDir, filename, width, quality, cacheFmt);
+        const cached = await readCachedVariant(cachePath);
+        if (cached) {
+          const variantEtag = `W/"tbv-${filename}-${width}-${quality}-${cacheFmt}-${cached.buffer.length}"`;
+          if (req.headers['if-none-match'] === variantEtag) {
+            res.status(304).end();
+            return;
+          }
+          if (String(req.query.fmt || '').toLowerCase() === 'auto') {
+            res.setHeader('Vary', 'Accept');
+          }
+          res.setHeader('Content-Type', `image/${cacheFmt}`);
+          res.setHeader('Content-Length', String(cached.buffer.length));
+          res.setHeader('ETag', variantEtag);
+          res.setHeader('Last-Modified', cached.mtime.toUTCString());
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.status(200).send(cached.buffer);
+          return;
+        }
+      }
+
+      // 2. For variant requests with an existing local file, avoid MongoDB round-trip completely
+      if (isVariantRequest) {
+        try {
+          const diskStat = await fs.promises.stat(diskPath);
+          if (diskStat.isFile()) {
+            const ext = path.extname(filename).toLowerCase();
+            const sourceMime = MIME_BY_EXT[ext] || 'application/octet-stream';
+            const sourceBuffer = await fs.promises.readFile(diskPath);
+            const targetFmt =
+              format ||
+              (sourceMime === 'image/webp'
+                ? 'webp'
+                : sourceMime === 'image/png'
+                  ? 'png'
+                  : 'jpeg');
+            const cachePath = getVariantCachePath(config.uploadDir, filename, width, quality, targetFmt);
+            const variant = await buildImageVariant(sourceBuffer, sourceMime, {
+              width,
+              quality,
+              format,
+              cachePath,
+              allowDiskCache: true,
+            });
+            const variantEtag = `W/"tbv-${filename}-${width}-${quality}-${targetFmt}-${variant.buffer.length}"`;
+            if (String(req.query.fmt || '').toLowerCase() === 'auto') {
+              res.setHeader('Vary', 'Accept');
+            }
+            res.setHeader('Content-Type', variant.mimetype);
+            res.setHeader('Content-Length', String(variant.buffer.length));
+            res.setHeader('ETag', variantEtag);
+            res.setHeader('Last-Modified', diskStat.mtime.toUTCString());
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.status(200).send(variant.buffer);
+            return;
+          }
+        } catch {
+          // Fall through to MongoDB lookup if disk copy is missing (e.g., Render restart or vault asset)
+        }
+      }
+
+      // 3. Conditional check using light metadata projection before transferring multi-MB Buffer from Atlas
+      const meta = await MediaAsset.findOne({ filename })
+        .select('mimetype size source updatedAt createdAt')
+        .lean();
+      if (!meta) {
+        sendError(res, 'Uploaded file not found', 404);
+        return;
+      }
+
+      const rawEtag = `W/"tb-${filename}-${meta.size || 0}"`;
+      if (!isVariantRequest && req.headers['if-none-match'] === rawEtag) {
+        res.status(304).end();
+        return;
+      }
+
+      const asset = await MediaAsset.findOne({ filename }).select('mimetype data size source updatedAt createdAt').lean();
       if (!asset || !asset.data) {
         sendError(res, 'Uploaded file not found', 404);
         return;
       }
 
+      const rawBuffer = Buffer.isBuffer(asset.data) ? asset.data : Buffer.from((asset.data as any).buffer || asset.data);
+      const lastModified = new Date(asset.updatedAt || asset.createdAt || Date.now()).toUTCString();
+
+      // Re-warm local disk cache in background for non-vault assets after container restarts
+      if (asset.source !== 'vault') {
+        fs.promises
+          .mkdir(config.uploadDir, { recursive: true })
+          .then(() => fs.promises.writeFile(diskPath, rawBuffer))
+          .catch(() => {});
+      }
+
+      const cacheHeader =
+        asset.source === 'vault'
+          ? 'private, max-age=3600'
+          : 'public, max-age=31536000, immutable';
+
+      if (isVariantRequest) {
+        const targetFmt =
+          format ||
+          (asset.mimetype === 'image/webp'
+            ? 'webp'
+            : asset.mimetype === 'image/png'
+              ? 'png'
+              : 'jpeg');
+        const cachePath = getVariantCachePath(config.uploadDir, filename, width, quality, targetFmt);
+        const variant = await buildImageVariant(rawBuffer, asset.mimetype || 'application/octet-stream', {
+          width,
+          quality,
+          format,
+          cachePath,
+          allowDiskCache: asset.source !== 'vault',
+        });
+        const variantEtag = `W/"tbv-${filename}-${width}-${quality}-${targetFmt}-${variant.buffer.length}"`;
+        if (String(req.query.fmt || '').toLowerCase() === 'auto') {
+          res.setHeader('Vary', 'Accept');
+        }
+        res.setHeader('Content-Type', variant.mimetype);
+        res.setHeader('Content-Length', String(variant.buffer.length));
+        res.setHeader('ETag', variantEtag);
+        res.setHeader('Last-Modified', lastModified);
+        res.setHeader('Cache-Control', cacheHeader);
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.status(200).send(variant.buffer);
+        return;
+      }
+
       res.setHeader('Content-Type', asset.mimetype || 'application/octet-stream');
-      res.setHeader('Content-Length', String(asset.size || asset.data.length));
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Content-Length', String(asset.size || rawBuffer.length));
+      res.setHeader('ETag', rawEtag);
+      res.setHeader('Last-Modified', lastModified);
+      res.setHeader('Cache-Control', cacheHeader);
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.status(200).send(asset.data);
+      res.status(200).send(rawBuffer);
     } catch (error) {
       next(error);
     }

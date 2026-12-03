@@ -4,26 +4,35 @@
  * with graceful fallback to cached/local data when offline.
  */
 
-const resolveApiBaseUrl = (): string => {
+export const resolveApiBaseUrl = (): string => {
   const envUrl = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '').trim();
   const isBrowser = typeof window !== 'undefined';
-  const isLocalHost =
-    isBrowser &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname === '0.0.0.0');
+  const host = isBrowser ? window.location.hostname.toLowerCase() : '';
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0';
 
-  // If in production environment or accessing from production domains (e.g. tripzobox.com)
-  if (!isLocalHost && (import.meta.env.PROD || (isBrowser && window.location.hostname.includes('tripzobox')))) {
-    // If envUrl is explicitly provided and does NOT point to localhost, use it
+  if (isBrowser && isLocalHost) {
+    if (envUrl && !envUrl.includes('onrender.com') && !envUrl.includes('tripzobox.com')) {
+      return envUrl;
+    }
+    return 'http://localhost:5000/api/v1';
+  }
+
+  // On custom Cloudflare Worker domains, use same-origin /api/v1 to avoid CORS preflight overhead
+  if (
+    isBrowser &&
+    (host === 'tripzobox.com' || host === 'www.tripzobox.com' || host.endsWith('.workers.dev'))
+  ) {
+    return `${window.location.origin}/api/v1`;
+  }
+
+  // Fallback for separate static preview deployments or SSR
+  if (import.meta.env.PROD || host.includes('tripzobox')) {
     if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
       return envUrl;
     }
-    // Production default
     return 'https://tripzobox-api.onrender.com/api/v1';
   }
 
-  // Local development fallback
   return envUrl || 'http://localhost:5000/api/v1';
 };
 
@@ -33,10 +42,33 @@ export const getBackendOrigin = (): string =>
   BASE_URL.replace(/\/api(\/v1)?\/?$/, '');
 
 export const getGoogleAuthOrigin = (): string => {
-  if (typeof window !== 'undefined' && window.location.hostname === 'tripzobox.com') {
-    return window.location.origin;
+  if (typeof window !== 'undefined') {
+    const h = window.location.hostname.toLowerCase();
+    if (h === 'tripzobox.com' || h === 'www.tripzobox.com' || h.endsWith('.workers.dev')) {
+      return window.location.origin;
+    }
   }
   return getBackendOrigin();
+};
+
+export type BackendConnectionState = 'idle' | 'waking' | 'offline';
+let currentConnectionState: BackendConnectionState = 'idle';
+const connectionListeners = new Set<(state: BackendConnectionState) => void>();
+
+export const subscribeBackendConnection = (
+  listener: (state: BackendConnectionState) => void
+): (() => void) => {
+  connectionListeners.add(listener);
+  listener(currentConnectionState);
+  return () => {
+    connectionListeners.delete(listener);
+  };
+};
+
+const notifyConnectionState = (next: BackendConnectionState) => {
+  if (currentConnectionState === next) return;
+  currentConnectionState = next;
+  connectionListeners.forEach((fn) => fn(next));
 };
 
 let lastWarmupAt = 0;
@@ -53,7 +85,7 @@ export const warmBackend = (): void => {
   const origin = getBackendOrigin();
   void fetch(`${origin}/health`, {
     method: 'GET',
-    mode: 'cors',
+    mode: origin === window.location.origin ? 'same-origin' : 'cors',
     credentials: 'omit',
     cache: 'no-store',
   }).catch(() => {});
@@ -71,11 +103,19 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T = any>(
+const inFlightGetRequests = new Map<string, Promise<any>>();
+const TRANSIENT_STATUS_CODES = new Set([408, 502, 503, 504]);
+
+const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+async function executeFetchWithTimeout<T = any>(
   endpoint: string,
-  options: RequestInit & { timeoutMs?: number } = {}
+  options: RequestInit & { timeoutMs?: number },
+  attempt: number
 ): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
-  const { timeoutMs, ...fetchOptions } = options;
+  const { timeoutMs = 25000, ...fetchOptions } = options;
+  const method = (fetchOptions.method || 'GET').toUpperCase();
+  const isIdempotentGet = method === 'GET' || method === 'HEAD';
   const token = localStorage.getItem('tripzobox_token');
   const headers = new Headers(fetchOptions.headers || {});
 
@@ -92,10 +132,16 @@ async function request<T = any>(
   }
 
   const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-  const controller = typeof AbortController !== 'undefined' && timeoutMs ? new AbortController() : null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId =
     controller && timeoutMs
       ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : undefined;
+
+  // Surface a non-blocking "Waking server" hint only if a request takes > 2.5s (Render cold start)
+  const slowBannerTimer =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => notifyConnectionState('waking'), 2500)
       : undefined;
 
   try {
@@ -106,29 +152,80 @@ async function request<T = any>(
       ...(controller ? { signal: controller.signal } : {}),
     });
 
+    if (TRANSIENT_STATUS_CODES.has(response.status) && isIdempotentGet && attempt === 0) {
+      notifyConnectionState('waking');
+      warmBackend();
+      await delay(1200);
+      return executeFetchWithTimeout<T>(endpoint, options, 1);
+    }
+
     const json = await response.json().catch(() => null);
 
     if (!response.ok) {
+      if (response.status < 500) {
+        notifyConnectionState('idle');
+      }
       const errorMessage = json?.message || `Request failed with status ${response.status}`;
       throw new ApiError(errorMessage, response.status, json?.errors);
     }
 
+    notifyConnectionState('idle');
     return json;
   } catch (error: any) {
     if (error instanceof ApiError) {
       throw error;
     }
-    if (error?.name === 'AbortError') {
-      throw new ApiError('Upload timed out due to a slow connection.', 408);
+
+    const isAbort = error?.name === 'AbortError';
+    if (isIdempotentGet && attempt === 0 && !isAbort) {
+      notifyConnectionState('waking');
+      warmBackend();
+      await delay(1200);
+      return executeFetchWithTimeout<T>(endpoint, options, 1);
     }
-    // Network failure / server offline
-    console.warn(`[API Client] Network call to ${endpoint} failed:`, error.message);
+
+    if (isAbort) {
+      notifyConnectionState('offline');
+      throw new ApiError(
+        'Server is taking too long to respond (possible cold start). Please retry in a moment.',
+        408
+      );
+    }
+
+    notifyConnectionState('offline');
     throw new ApiError(error.message || 'Unable to connect to TripzoBox server', 503);
   } finally {
+    if (slowBannerTimer !== undefined) {
+      window.clearTimeout(slowBannerTimer);
+    }
     if (timeoutId !== undefined) {
       window.clearTimeout(timeoutId);
     }
   }
+}
+
+async function request<T = any>(
+  endpoint: string,
+  options: RequestInit & { timeoutMs?: number } = {}
+): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
+  const method = (options.method || 'GET').toUpperCase();
+  const token = typeof window !== 'undefined' ? localStorage.getItem('tripzobox_token') || '' : '';
+
+  // Deduplicate simultaneous identical GET requests while keeping strict per-session isolation
+  if (method === 'GET') {
+    const dedupeKey = `${endpoint}::${token ? token.slice(-12) : 'anon'}`;
+    const existing = inFlightGetRequests.get(dedupeKey);
+    if (existing) {
+      return existing;
+    }
+    const promise = executeFetchWithTimeout<T>(endpoint, options, 0).finally(() => {
+      inFlightGetRequests.delete(dedupeKey);
+    });
+    inFlightGetRequests.set(dedupeKey, promise);
+    return promise;
+  }
+
+  return executeFetchWithTimeout<T>(endpoint, options, 0);
 }
 
 export const api = {

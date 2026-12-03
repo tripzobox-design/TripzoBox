@@ -154,7 +154,7 @@ const UserSchema = new Schema<IUser>(
     identityProviderRef: { type: String },
     identityRejectionReason: { type: String },
     // OAuth Connections
-    googleId: { type: String, sparse: true },
+    googleId: { type: String, index: true, sparse: true },
     isGoogleConnected: { type: Boolean, default: false },
     isAppleConnected: { type: Boolean, default: false },
     // Traveller Reputation
@@ -274,5 +274,8 @@ UserSchema.methods.toSafeUser = function (): Record<string, any> {
   userObj.hasPassword = typeof this.hasPassword === 'boolean' ? this.hasPassword : Boolean(this.password);
   return userObj;
 };
+
+UserSchema.index({ role: 1, isDeleted: 1, isSuspended: 1, createdAt: -1 });
+UserSchema.index({ createdAt: -1 });
 
 export const User: Model<IUser> = mongoose.model<IUser>('User', UserSchema);

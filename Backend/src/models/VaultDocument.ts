@@ -63,6 +63,9 @@ VaultDocumentSchema.pre('save', function (next) {
   next();
 });
 
+VaultDocumentSchema.index({ userId: 1, createdAt: -1 });
+VaultDocumentSchema.index({ userId: 1, updatedAt: -1 });
+
 export const VaultDocument: Model<IVaultDocument> = mongoose.model<IVaultDocument>(
   'VaultDocument',
   VaultDocumentSchema

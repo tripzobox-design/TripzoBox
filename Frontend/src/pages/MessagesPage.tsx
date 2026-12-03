@@ -22,6 +22,7 @@ export const MessagesPage: React.FC = () => {
   const [messageText, setMessageText] = useState('');
   const [mobileChatOpen, setMobileChatOpen] = useState(Boolean(requestedTripId));
   const [threadQuery, setThreadQuery] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
   // Safety Modals
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -88,7 +89,8 @@ export const MessagesPage: React.FC = () => {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim() || !activeThread?.tripId) return;
+    if (isSending || !messageText.trim() || !activeThread?.tripId) return;
+    setIsSending(true);
 
     const textToSend = messageText.trim();
     const tempId = `temp_${Date.now()}`;
@@ -130,6 +132,8 @@ export const MessagesPage: React.FC = () => {
       );
       setMessageText(textToSend);
       showError(err?.response?.data?.message || err?.message || 'Failed to send message');
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -305,6 +309,7 @@ export const MessagesPage: React.FC = () => {
               type="submit"
               variant="primary"
               size="sm"
+              disabled={isSending || !messageText.trim()}
               icon={<Send className="w-4 h-4" />}
               className="px-4"
             >

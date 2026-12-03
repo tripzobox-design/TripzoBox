@@ -67,6 +67,9 @@ OTPVerificationSchema.methods.compareOtp = async function (candidateOtp: string)
   return bcrypt.compare(candidateOtp, this.hashedOtp);
 };
 
+OTPVerificationSchema.index({ identifier: 1, type: 1, consumed: 1, createdAt: -1 });
+OTPVerificationSchema.index({ userId: 1, type: 1, consumed: 1, createdAt: -1 });
+
 export const OTPVerification: Model<IOTPVerification> = mongoose.model<IOTPVerification>(
   'OTPVerification',
   OTPVerificationSchema

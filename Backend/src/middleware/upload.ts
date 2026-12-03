@@ -4,11 +4,14 @@ import fs from 'fs';
 import { Request } from 'express';
 import { config } from '../config/env.js';
 import { MediaAsset, IMediaAsset } from '../models/MediaAsset.js';
+import { optimizeUploadedImage } from '../utils/imageOptimizer.js';
 
-// Ensure local upload directory exists for optional disk caching and legacy files
-if (!fs.existsSync(config.uploadDir)) {
-  fs.mkdirSync(config.uploadDir, { recursive: true });
-}
+let uploadDirEnsured = false;
+const ensureUploadDir = async (): Promise<void> => {
+  if (uploadDirEnsured) return;
+  await fs.promises.mkdir(config.uploadDir, { recursive: true });
+  uploadDirEnsured = true;
+};
 
 const MIME_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -57,29 +60,30 @@ export const saveUploadedFile = async (
   const safeExt = rawExt && /^[a-z0-9.]+$/.test(rawExt) ? rawExt : MIME_EXT[file.mimetype] || '';
   const filename = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}${safeExt}`;
 
-  const buffer = file.buffer
+  const rawBuffer = file.buffer
     ? file.buffer
     : file.path
       ? await fs.promises.readFile(file.path)
       : Buffer.alloc(0);
+
+  const source: IMediaAsset['source'] = options.source || 'upload';
+  const buffer = await optimizeUploadedImage(rawBuffer, file.mimetype, { source });
 
   // Persist to MongoDB so uploads survive container restarts and redeployments
   const asset = await MediaAsset.create({
     filename,
     originalName: file.originalname || filename,
     mimetype: file.mimetype,
-    size: file.size || buffer.length,
+    size: buffer.length,
     data: buffer,
-    source: options.source || 'upload',
+    source,
     uploadedBy: options.uploadedBy,
   });
 
   // Best-effort write to local disk cache (never cache private Travel Vault docs to shared uploadDir)
   if (asset.source !== 'vault') {
     try {
-      if (!fs.existsSync(config.uploadDir)) {
-        await fs.promises.mkdir(config.uploadDir, { recursive: true });
-      }
+      await ensureUploadDir();
       await fs.promises.writeFile(path.join(config.uploadDir, filename), buffer);
     } catch {
       // Ephemeral disk write failure is safe because MongoDB holds the source of truth

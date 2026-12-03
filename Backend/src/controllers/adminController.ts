@@ -21,6 +21,7 @@ import { Destination } from '../models/Destination.js';
 import { Story } from '../models/Story.js';
 import { MediaAsset } from '../models/MediaAsset.js';
 import { resolvePublicUploadUrl } from '../middleware/upload.js';
+import { purgeCachedVariantsForFile } from '../utils/imageOptimizer.js';
 import { generateToken } from '../utils/token.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
@@ -380,7 +381,7 @@ export const getDashboardStats = async (
     const totalParticipants = participantsAggregate[0]?.total || 0;
 
     // 2. Real Aggregations for Charts
-    const [userGrowthRaw, tripGrowthRaw, tripStatusRaw, verificationRaw] = await Promise.all([
+    const [userGrowthRaw, tripGrowthRaw, tripStatusRaw] = await Promise.all([
       User.aggregate([
         { $match: { createdAt: { $gte: filterDate, $lte: endDate }, ...travellerRoleQuery } },
         {
@@ -405,26 +406,6 @@ export const getDashboardStats = async (
         {
           $group: {
             _id: '$status',
-            count: { $sum: 1 },
-          },
-        },
-      ]),
-      User.aggregate([
-        { $match: travellerRoleQuery },
-        {
-          $project: {
-            emailVerified: '$emailVerified',
-            phoneVerified: '$phoneVerified',
-            idVerified: { $eq: ['$identityVerificationStatus', 'VERIFIED'] },
-          },
-        },
-        {
-          $group: {
-            _id: {
-              email: '$emailVerified',
-              phone: '$phoneVerified',
-              id: '$idVerified',
-            },
             count: { $sum: 1 },
           },
         },
@@ -3250,21 +3231,20 @@ export const getMediaFiles = async (
       });
     }
 
-    // 2. Merge any legacy/local disk files not already indexed in MediaAsset
-    if (fs.existsSync(uploadDir)) {
-      const files = fs.readdirSync(uploadDir);
-      for (const filename of files) {
-        if (
-          filename === '.gitkeep' ||
-          filename.startsWith('.') ||
-          byFilename.has(filename) ||
-          vaultFilenames.has(filename)
-        ) {
-          continue;
-        }
+    // 2. Merge any legacy/local disk files not already indexed in MediaAsset without blocking event loop
+    const diskEntries = await fs.promises.readdir(uploadDir).catch(() => [] as string[]);
+    const statJobs = diskEntries
+      .filter(
+        (filename) =>
+          filename !== '.gitkeep' &&
+          !filename.startsWith('.') &&
+          !byFilename.has(filename) &&
+          !vaultFilenames.has(filename)
+      )
+      .map(async (filename) => {
         const filePath = path.join(uploadDir, filename);
-        const stats = fs.statSync(filePath);
-        if (!stats.isFile()) continue;
+        const stats = await fs.promises.stat(filePath).catch(() => null);
+        if (!stats || !stats.isFile()) return null;
         const ext = path.extname(filename).toLowerCase();
         let mimeType = 'application/octet-stream';
         if (['.jpg', '.jpeg'].includes(ext)) mimeType = 'image/jpeg';
@@ -3272,14 +3252,18 @@ export const getMediaFiles = async (
         else if (ext === '.webp') mimeType = 'image/webp';
         else if (ext === '.gif') mimeType = 'image/gif';
         else if (ext === '.pdf') mimeType = 'application/pdf';
-
-        byFilename.set(filename, {
+        return {
           filename,
           url: resolvePublicUploadUrl(req, filename),
           size: stats.size,
           mimeType,
           createdAt: stats.birthtime || stats.mtime,
-        });
+        };
+      });
+    const resolvedDiskFiles = await Promise.all(statJobs);
+    for (const fileItem of resolvedDiskFiles) {
+      if (fileItem) {
+        byFilename.set(fileItem.filename, fileItem);
       }
     }
 
@@ -3309,10 +3293,13 @@ export const deleteMediaFile = async (
     const filePath = path.join(uploadDir, filename);
 
     let deleted = false;
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
+    try {
+      await fs.promises.unlink(filePath);
       deleted = true;
+    } catch {
+      // File may only exist in MongoDB or cache
     }
+    await purgeCachedVariantsForFile(uploadDir, filename);
 
     const dbDeleted = await MediaAsset.deleteOne({ filename });
     if (dbDeleted.deletedCount > 0) {

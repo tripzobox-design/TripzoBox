@@ -123,6 +123,10 @@ SharedAccessRecordSchema.pre('save', function (next) {
   next();
 });
 
+SharedAccessRecordSchema.index({ userId: 1, createdAt: -1 });
+SharedAccessRecordSchema.index({ sharedWithUserId: 1, active: 1, createdAt: -1 });
+SharedAccessRecordSchema.index({ userId: 1, documentId: 1, sharedWithUserId: 1, active: 1 });
+
 export const SharedAccessRecord: Model<ISharedAccessRecord> = mongoose.model<ISharedAccessRecord>(
   'SharedAccessRecord',
   SharedAccessRecordSchema

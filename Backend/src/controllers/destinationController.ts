@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { Destination } from '../models/Destination.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { escapeRegex } from '../utils/regex.js';
 
 export const getDestinations = async (
   req: AuthRequest,
@@ -27,7 +28,7 @@ export const getDestinations = async (
 
     const searchTerm = (search || q || '').trim();
     if (searchTerm) {
-      const regex = new RegExp(searchTerm, 'i');
+      const regex = new RegExp(escapeRegex(searchTerm), 'i');
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
@@ -43,14 +44,23 @@ export const getDestinations = async (
     if (sortBy === 'newest') sort = { createdAt: -1 };
     else if (sortBy === 'rating') sort = { rating: -1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.max(1, parseInt(limit, 10));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
     const skip = (pageNum - 1) * limitNum;
 
     const [destinations, total] = await Promise.all([
-      Destination.find(query).sort(sort).skip(skip).limit(limitNum),
+      Destination.find(query)
+        .select('-__v -longDescription -galleryImages')
+        .sort(sort)
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
       Destination.countDocuments(query),
     ]);
+
+    if (!req.user) {
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
+    }
 
     sendSuccess(res, destinations, 'Destinations retrieved successfully', 200, {
       page: pageNum,

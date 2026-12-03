@@ -589,6 +589,10 @@ export const TripDetailsPage: React.FC = () => {
         <SafeImage
           src={trip.coverImageUrl || trip.galleryImages?.[0] || ''}
           alt={trip.name}
+          loading="eager"
+          fetchPriority="high"
+          widthHint={1200}
+          sizes="(max-width: 768px) 100vw, 1200px"
           containerClassName="w-full h-full"
           className="w-full h-full object-cover"
           fallback={
@@ -855,7 +859,7 @@ export const TripDetailsPage: React.FC = () => {
                             setProcessingRequestId(req.id);
                             try {
                               await tripsApi.declineRequest(trip.id, targetReqId);
-                              declineJoinRequest(trip.id, req.user.id, req.id);
+                              declineJoinRequest(trip.id, req.user.id, req.id, true);
                               setRealPendingRequests((prev) =>
                                 prev.filter((r) => r.id !== req.id && r.user.id !== req.user.id)
                               );
@@ -883,7 +887,7 @@ export const TripDetailsPage: React.FC = () => {
                             setProcessingRequestId(req.id);
                             try {
                               await tripsApi.acceptRequest(trip.id, targetReqId);
-                              acceptJoinRequest(trip.id, req.user.id, req.user, req.id);
+                              acceptJoinRequest(trip.id, req.user.id, req.user, req.id, true);
 
                               // Optimistically remove from pending requests list
                               setRealPendingRequests((prev) =>

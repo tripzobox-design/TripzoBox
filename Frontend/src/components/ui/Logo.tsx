@@ -47,6 +47,9 @@ export const Logo: React.FC<LogoProps> = ({
       <img
         src="/logo-icon.png"
         alt="Tripzobox"
+        width={40}
+        height={40}
+        decoding="async"
         onError={() => setIconFailed(true)}
         className={`${sizeClasses.icon} w-auto object-contain shrink-0 transition-transform duration-200 group-hover:scale-105`}
       />
@@ -80,6 +83,9 @@ export const Logo: React.FC<LogoProps> = ({
         <img
           src="/logo.png"
           alt="Tripzobox — Explore The World Without Limits"
+          width={160}
+          height={80}
+          decoding="async"
           onError={() => setFullFailed(true)}
           className={`${sizeClasses.full} w-auto object-contain ${className}`}
         />

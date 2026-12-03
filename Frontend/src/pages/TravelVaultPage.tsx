@@ -58,6 +58,7 @@ import {
 import { confirmAction } from '../lib/confirmAction';
 import { vaultApi } from '../lib/api';
 import { validateVaultFile } from '../lib/vaultFiles';
+import { optimizeImageForUpload, readFileAsDataUrl } from '../lib/media';
 
 type VaultView =
   | 'dashboard' // Screen 1
@@ -437,13 +438,12 @@ export const TravelVaultPage: React.FC = () => {
     setUploadedFileMime(file.type);
 
     if (file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setUploadedPreviewUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      void optimizeImageForUpload(file, { maxDimension: 320, quality: 0.72, minBytesToCompress: 10240 })
+        .then((thumbFile) => readFileAsDataUrl(thumbFile))
+        .then((thumbUrl) => {
+          if (thumbUrl) setUploadedPreviewUrl(thumbUrl);
+        })
+        .catch(() => {});
     } else {
       setUploadedPreviewUrl('');
     }
@@ -865,11 +865,16 @@ export const TravelVaultPage: React.FC = () => {
             {/* Panoramic Green Hero Banner */}
             <div className="relative rounded-2xl sm:rounded-3xl bg-[#0B543F] p-4 sm:p-8 text-white shadow-xs overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
               {/* Background Scenic Landscape */}
-              <div
-                className="absolute inset-0 bg-cover bg-right opacity-30 mix-blend-overlay"
-                style={{
-                  backgroundImage: `url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80')`,
-                }}
+              <SafeImage
+                src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=78"
+                alt=""
+                loading="eager"
+                fetchPriority="high"
+                widthHint={1200}
+                sizes="100vw"
+                containerClassName="hidden"
+                className="absolute inset-0 w-full h-full object-cover object-right opacity-30 mix-blend-overlay"
+                fallback={null}
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#0B543F] via-[#0B543F]/90 to-transparent" />
 

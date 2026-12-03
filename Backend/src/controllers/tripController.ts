@@ -8,6 +8,7 @@ import { User } from '../models/User.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sendTripAcceptedEmail } from '../services/emailService.js';
+import { escapeRegex } from '../utils/regex.js';
 
 export const getTrips = async (
   req: AuthRequest,
@@ -54,7 +55,7 @@ export const getTrips = async (
     // 2. Search / Destination
     const searchTerm = (search || q || destination || '').trim();
     if (searchTerm) {
-      const regex = new RegExp(searchTerm, 'i');
+      const regex = new RegExp(escapeRegex(searchTerm), 'i');
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
@@ -68,12 +69,12 @@ export const getTrips = async (
 
     // 3. Start City
     if (startCity && startCity !== 'All Cities' && startCity !== 'all') {
-      query.startCity = new RegExp(startCity.trim(), 'i');
+      query.startCity = new RegExp(escapeRegex(startCity.trim()), 'i');
     }
 
     // 4. Departure Date
     if (departureDate && departureDate.trim()) {
-      const dateRegex = new RegExp(departureDate.trim(), 'i');
+      const dateRegex = new RegExp(escapeRegex(departureDate.trim()), 'i');
       query.$and = query.$and || [];
       query.$and.push({
         $or: [{ startDate: dateRegex }, { endDate: dateRegex }],
@@ -82,7 +83,7 @@ export const getTrips = async (
 
     // 5. Trip Type
     if (tripType && tripType !== 'All' && tripType !== 'all') {
-      const typeRegex = new RegExp(tripType.trim(), 'i');
+      const typeRegex = new RegExp(escapeRegex(tripType.trim()), 'i');
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
@@ -118,7 +119,7 @@ export const getTrips = async (
     // 8. Travel Styles
     if (travelStyles) {
       const styleList = (Array.isArray(travelStyles) ? travelStyles : travelStyles.split(',')).map(
-        (s) => new RegExp(s.trim(), 'i')
+        (s) => new RegExp(escapeRegex(s.trim()), 'i')
       );
       if (styleList.length > 0) {
         query.$and = query.$and || [];
@@ -131,7 +132,7 @@ export const getTrips = async (
     // 9. Languages
     if (languages) {
       const langList = (Array.isArray(languages) ? languages : languages.split(',')).map(
-        (l) => new RegExp(l.trim(), 'i')
+        (l) => new RegExp(escapeRegex(l.trim()), 'i')
       );
       if (langList.length > 0) {
         query.languages = { $in: langList };
@@ -194,14 +195,23 @@ export const getTrips = async (
     else if (sortBy === 'rating') sortQuery = { rating: -1 };
     else if (sortBy === 'duration') sortQuery = { durationDays: 1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.max(1, parseInt(limit, 10));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
     const skip = (pageNum - 1) * limitNum;
 
     const [trips, total] = await Promise.all([
-      Trip.find(query).sort(sortQuery).skip(skip).limit(limitNum),
+      Trip.find(query)
+        .select('-__v -roomCode -leader.email -leader.phone -members.email')
+        .sort(sortQuery)
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
       Trip.countDocuments(query),
     ]);
+
+    if (!req.user) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    }
 
     sendSuccess(
       res,
@@ -234,7 +244,10 @@ export const getMyTrips = async (
 
     const myTrips = await Trip.find({
       $or: [{ 'leader.id': req.user.id }, { 'members.id': req.user.id }],
-    }).sort({ createdAt: -1 });
+    })
+      .select('-__v')
+      .sort({ createdAt: -1 })
+      .lean();
 
     sendSuccess(res, myTrips, 'User trips retrieved successfully');
   } catch (error) {
@@ -253,7 +266,9 @@ export const getSavedTrips = async (
       return;
     }
 
-    const saved = await Trip.find({ savedBy: req.user.id });
+    const saved = await Trip.find({ savedBy: req.user.id })
+      .select('-__v -roomCode -leader.email -leader.phone -members.email')
+      .lean();
     const savedIds = saved.map((t) => t.id);
 
     sendSuccess(res, { savedTripIds: savedIds, trips: saved });
@@ -751,19 +766,18 @@ export const deleteTrip = async (
 
     const otherMembers = (trip.members || []).filter((m) => m.id !== trip.leader.id);
     if (otherMembers.length > 0) {
-      await Promise.all(
-        otherMembers.map((member) =>
-          Notification.create({
-            id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-            userId: member.id,
-            type: 'trip_invite',
-            title: 'Trip Cancelled by Leader',
-            message: `The trip "${trip.name}" was cancelled by the trip leader.`,
-            timestamp: 'Just now',
-            read: false,
-            link: '/app/trips',
-          })
-        )
+      const baseTs = Date.now();
+      await Notification.insertMany(
+        otherMembers.map((member, idx) => ({
+          id: `notif_${baseTs}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+          userId: member.id,
+          type: 'trip_invite',
+          title: 'Trip Cancelled by Leader',
+          message: `The trip "${trip.name}" was cancelled by the trip leader.`,
+          timestamp: 'Just now',
+          read: false,
+          link: '/app/trips',
+        }))
       );
     }
 

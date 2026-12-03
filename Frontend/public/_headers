@@ -1,3 +1,21 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/favicon.png
+  Cache-Control: public, max-age=86400
+
+/logo.png
+  Cache-Control: public, max-age=86400
+
+/logo-icon.png
+  Cache-Control: public, max-age=86400
+
+/logo-horizontal.png
+  Cache-Control: public, max-age=86400
+
 /robots.txt
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600

@@ -25,7 +25,9 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { TripCard } from '../components/feature/TripCard';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
 import { tripsApi } from '../lib/api';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 const TRIP_TYPES = ['All', 'Group Trip', 'Solo Friendly', 'Couple', 'Family', 'Women Only'] as const;
 
@@ -105,8 +107,10 @@ export const FindTripPage: React.FC = () => {
   // Search State
   const initialDestination = searchParams.get('destination') || searchParams.get('q') || '';
   const [destinationInput, setDestinationInput] = useState(initialDestination);
+  const debouncedDestinationInput = useDebouncedValue(destinationInput, 200);
   const [departureDateInput, setDepartureDateInput] = useState('');
   const [fromCityInput, setFromCityInput] = useState('');
+  const debouncedFromCityInput = useDebouncedValue(fromCityInput, 200);
 
   // Category & Sort State
   const [activeCategoryTab, setActiveCategoryTab] = useState<string>('Popular');
@@ -289,8 +293,8 @@ export const FindTripPage: React.FC = () => {
 
   // Filter Logic
   const filteredTrips = useMemo(() => {
-    const dest = destinationInput.trim().toLowerCase();
-    const fromCity = fromCityInput.trim().toLowerCase();
+    const dest = debouncedDestinationInput.trim().toLowerCase();
+    const fromCity = debouncedFromCityInput.trim().toLowerCase();
     const depDate = departureDateInput.trim().toLowerCase();
 
     return trips.filter((trip) => {
@@ -523,8 +527,8 @@ export const FindTripPage: React.FC = () => {
     isLoggedIn,
     user?.id,
     user?.travelInterests,
-    destinationInput,
-    fromCityInput,
+    debouncedDestinationInput,
+    debouncedFromCityInput,
     startCityFilter,
     departureDateInput,
     selectedTripType,
@@ -562,454 +566,441 @@ export const FindTripPage: React.FC = () => {
     <>
       {!isDrawer && (
         <div className="flex items-center justify-between pb-3 border-b border-gray-100 sticky top-0 bg-white z-10 pt-0.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-heading font-extrabold text-base text-gray-900">Filters</h2>
-                {activeFilterCount > 0 && (
-                  <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-xs text-emerald-700 hover:text-emerald-950 font-semibold flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer group"
-                title="Reset all filters to blank"
-              >
-                <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-90 transition-transform duration-300" />
-                <span>Reset</span>
-              </button>
-            </div>
+          <div className="flex items-center gap-2">
+            <h2 className="font-heading font-extrabold text-base text-gray-900">Filters</h2>
+            {activeFilterCount > 0 && (
+              <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                {activeFilterCount}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="text-xs text-emerald-700 hover:text-emerald-950 font-semibold flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer group"
+            title="Reset all filters to blank"
+          >
+            <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-90 transition-transform duration-300" />
+            <span>Reset</span>
+          </button>
+        </div>
 
-            
+
       )}
 
-{/* 1. Trip Type (Pills) */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800">Trip Type</label>
-                {selectedTripType !== 'All' && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTripType('All')}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {TRIP_TYPES.map((type) => {
-                  const isSelected = selectedTripType === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setSelectedTripType(type)}
-                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
-                          : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Budget (per person) Range Slider + Quick Presets */}
-            <div>
-              <div className="flex items-center justify-between text-xs font-bold text-gray-800 mb-1.5">
-                <span>Budget (per person)</span>
-                <span className="text-emerald-700 font-semibold">
-                  {budgetMax >= 10000 ? '₹10,000+' : `Up to ₹${budgetMax.toLocaleString()}`}
-                </span>
-              </div>
-              <input
-                type="range"
-                min="1000"
-                max="10000"
-                step="500"
-                value={budgetMax}
-                onChange={(e) => setBudgetMax(Number(e.target.value))}
-                className="w-full accent-[#0D5A46] cursor-pointer h-1.5 bg-gray-200 rounded-lg appearance-none"
-              />
-              <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
-                <span>₹1,000</span>
-                <span>₹10,000+</span>
-              </div>
-
-              {/* Quick Budget Chips */}
-              <div className="grid grid-cols-3 gap-1.5 mt-2.5">
-                <button
-                  type="button"
-                  onClick={() => setBudgetMax(4000)}
-                  className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${
-                    budgetMax === 4000
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  &lt; ₹4,000
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBudgetMax(7000)}
-                  className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${
-                    budgetMax === 7000
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  &le; ₹7,000
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBudgetMax(10000)}
-                  className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${
-                    budgetMax === 10000
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  Any Budget
-                </button>
-              </div>
-            </div>
-
-            {/* 3. Trip Duration Checkboxes (BLANK BY DEFAULT) */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800">Trip Duration</label>
-                {selectedDurations.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDurations([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear ({selectedDurations.length})
-                  </button>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                {DURATION_OPTIONS.map((dur) => {
-                  const isChecked = selectedDurations.includes(dur.id);
-                  return (
-                    <label
-                      key={dur.id}
-                      onClick={() => toggleDuration(dur.id)}
-                      className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 transition-colors group"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                            isChecked
-                              ? 'bg-[#0D5A46] border-[#0D5A46] text-white shadow-2xs'
-                              : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                          }`}
-                        >
-                          {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                        <span className="font-medium text-xs text-gray-800">{dur.label}</span>
-                      </div>
-                      <span className="text-[11px] text-gray-400">{dur.desc}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 4. Travel Style (2-column checkboxes, BLANK BY DEFAULT) */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800">Travel Style & Vibe</label>
-                {selectedTravelStyles.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTravelStyles([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear ({selectedTravelStyles.length})
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-                {(showAllStyles ? TRAVEL_STYLES : TRAVEL_STYLES.slice(0, 8)).map((style) => {
-                  const isChecked = selectedTravelStyles.includes(style);
-                  return (
-                    <label
-                      key={style}
-                      onClick={() => toggleTravelStyle(style)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
-                    >
-                      <div
-                        className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
-                          isChecked
-                            ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                            : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <span className="font-medium text-xs text-gray-700 truncate">{style}</span>
-                    </label>
-                  );
-                })}
-              </div>
+      {/* 1. Trip Type (Pills) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800">Trip Type</label>
+          {selectedTripType !== 'All' && (
+            <button
+              type="button"
+              onClick={() => setSelectedTripType('All')}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {TRIP_TYPES.map((type) => {
+            const isSelected = selectedTripType === type;
+            return (
               <button
+                key={type}
                 type="button"
-                onClick={() => setShowAllStyles(!showAllStyles)}
-                className="mt-2 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1 cursor-pointer"
-              >
-                <span>{showAllStyles ? 'Show Less' : `+ Show ${TRAVEL_STYLES.length - 8} More Styles`}</span>
-              </button>
-            </div>
-
-            {/* 5. Languages (BLANK BY DEFAULT) */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800">Languages</label>
-                {selectedLanguages.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedLanguages([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear ({selectedLanguages.length})
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-                {LANGUAGES.map((lang) => {
-                  const isChecked = selectedLanguages.includes(lang);
-                  return (
-                    <label
-                      key={lang}
-                      onClick={() => toggleLanguage(lang)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
-                    >
-                      <div
-                        className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
-                          isChecked
-                            ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                            : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <span className="font-medium text-xs text-gray-700">{lang}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 6. Group Size (NEW FILTER OPTION) */}
-            <div className="pt-2 border-t border-gray-100">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Group Size</span>
-                </label>
-                {selectedGroupSizes.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedGroupSizes([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                {GROUP_SIZE_OPTIONS.map((gs) => {
-                  const isChecked = selectedGroupSizes.includes(gs.id);
-                  return (
-                    <label
-                      key={gs.id}
-                      onClick={() => toggleGroupSize(gs.id)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
-                    >
-                      <div
-                        className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
-                          isChecked
-                            ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                            : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <span className="font-medium text-xs text-gray-700">{gs.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 7. Trip Inclusions (NEW FILTER OPTION) */}
-            <div className="pt-2 border-t border-gray-100">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Trip Inclusions</span>
-                </label>
-                {selectedInclusions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInclusions([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                {INCLUSION_OPTIONS.map((inc) => {
-                  const isChecked = selectedInclusions.includes(inc.id);
-                  return (
-                    <label
-                      key={inc.id}
-                      onClick={() => toggleInclusion(inc.id)}
-                      className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
-                    >
-                      <div
-                        className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
-                          isChecked
-                            ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                            : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <span className="font-medium text-xs text-gray-700">{inc.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 8. Activity & Difficulty Level (NEW FILTER OPTION) */}
-            <div className="pt-2 border-t border-gray-100">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-gray-800">Difficulty Level</label>
-                {selectedDifficulties.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDifficulties([])}
-                    className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                {DIFFICULTY_OPTIONS.map((diff) => {
-                  const isChecked = selectedDifficulties.includes(diff.id);
-                  return (
-                    <label
-                      key={diff.id}
-                      onClick={() => toggleDifficulty(diff.id)}
-                      className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 transition-colors group"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${
-                            isChecked
-                              ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
-                              : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                          }`}
-                        >
-                          {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                        <span className="font-medium text-xs text-gray-800">{diff.label}</span>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 9. Availability & Rating (NEW FILTER OPTIONS) */}
-            <div className="pt-2 border-t border-gray-100 space-y-3">
-              <label className="text-xs font-bold text-gray-800 block">Preferences & Trust</label>
-
-              {/* Instant Open Spots Only Toggle */}
-              <label
-                onClick={() => setOnlyAvailableSpots(!onlyAvailableSpots)}
-                className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 group"
-              >
-                <span className="font-medium text-xs text-gray-800">Open Spots Available Only</span>
-                <div
-                  className={`w-8 h-4 rounded-full p-0.5 transition-colors ${
-                    onlyAvailableSpots ? 'bg-[#0D5A46]' : 'bg-gray-300'
+                onClick={() => setSelectedTripType(type)}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${isSelected
+                  ? 'bg-[#0D5A46] text-white font-semibold shadow-2xs'
+                  : 'border border-gray-200 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50'
                   }`}
-                >
-                  <div
-                    className={`w-3 h-3 rounded-full bg-white transition-transform ${
-                      onlyAvailableSpots ? 'translate-x-4' : 'translate-x-0'
-                    }`}
-                  />
-                </div>
-              </label>
-
-              {/* 4.5+ Star Rating Chip */}
-              <label
-                onClick={() => setMinRating(minRating > 0 ? 0 : 4.5)}
-                className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 group"
               >
-                <div className="flex items-center gap-1.5">
-                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  <span className="font-medium text-xs text-gray-800">Top Rated (4.5★ &amp; above)</span>
+                {type}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Budget (per person) Range Slider + Quick Presets */}
+      <div>
+        <div className="flex items-center justify-between text-xs font-bold text-gray-800 mb-1.5">
+          <span>Budget (per person)</span>
+          <span className="text-emerald-700 font-semibold">
+            {budgetMax >= 10000 ? '₹10,000+' : `Up to ₹${budgetMax.toLocaleString()}`}
+          </span>
+        </div>
+        <input
+          type="range"
+          min="1000"
+          max="10000"
+          step="500"
+          value={budgetMax}
+          onChange={(e) => setBudgetMax(Number(e.target.value))}
+          className="w-full accent-[#0D5A46] cursor-pointer h-1.5 bg-gray-200 rounded-lg appearance-none"
+        />
+        <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
+          <span>₹1,000</span>
+          <span>₹10,000+</span>
+        </div>
+
+        {/* Quick Budget Chips */}
+        <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+          <button
+            type="button"
+            onClick={() => setBudgetMax(4000)}
+            className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${budgetMax === 4000
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
+              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+          >
+            &lt; ₹4,000
+          </button>
+          <button
+            type="button"
+            onClick={() => setBudgetMax(7000)}
+            className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${budgetMax === 7000
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
+              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+          >
+            &le; ₹7,000
+          </button>
+          <button
+            type="button"
+            onClick={() => setBudgetMax(10000)}
+            className={`text-[11px] py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${budgetMax === 10000
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold'
+              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+          >
+            Any Budget
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Trip Duration Checkboxes (BLANK BY DEFAULT) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800">Trip Duration</label>
+          {selectedDurations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedDurations([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear ({selectedDurations.length})
+            </button>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          {DURATION_OPTIONS.map((dur) => {
+            const isChecked = selectedDurations.includes(dur.id);
+            return (
+              <label
+                key={dur.id}
+                onClick={() => toggleDuration(dur.id)}
+                className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 transition-colors group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${isChecked
+                      ? 'bg-[#0D5A46] border-[#0D5A46] text-white shadow-2xs'
+                      : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                      }`}
+                  >
+                    {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                  </div>
+                  <span className="font-medium text-xs text-gray-800">{dur.label}</span>
                 </div>
+                <span className="text-[11px] text-gray-400">{dur.desc}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4. Travel Style (2-column checkboxes, BLANK BY DEFAULT) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800">Travel Style & Vibe</label>
+          {selectedTravelStyles.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedTravelStyles([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear ({selectedTravelStyles.length})
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+          {(showAllStyles ? TRAVEL_STYLES : TRAVEL_STYLES.slice(0, 8)).map((style) => {
+            const isChecked = selectedTravelStyles.includes(style);
+            return (
+              <label
+                key={style}
+                onClick={() => toggleTravelStyle(style)}
+                className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
+              >
                 <div
-                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                    minRating >= 4.5
+                  className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${isChecked
+                    ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                    : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                    }`}
+                >
+                  {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+                <span className="font-medium text-xs text-gray-700 truncate">{style}</span>
+              </label>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAllStyles(!showAllStyles)}
+          className="mt-2 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 flex items-center gap-1 cursor-pointer"
+        >
+          <span>{showAllStyles ? 'Show Less' : `+ Show ${TRAVEL_STYLES.length - 8} More Styles`}</span>
+        </button>
+      </div>
+
+      {/* 5. Languages (BLANK BY DEFAULT) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800">Languages</label>
+          {selectedLanguages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedLanguages([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear ({selectedLanguages.length})
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+          {LANGUAGES.map((lang) => {
+            const isChecked = selectedLanguages.includes(lang);
+            return (
+              <label
+                key={lang}
+                onClick={() => toggleLanguage(lang)}
+                className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
+              >
+                <div
+                  className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${isChecked
+                    ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                    : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                    }`}
+                >
+                  {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+                <span className="font-medium text-xs text-gray-700">{lang}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 6. Group Size (NEW FILTER OPTION) */}
+      <div className="pt-2 border-t border-gray-100">
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Group Size</span>
+          </label>
+          {selectedGroupSizes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedGroupSizes([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          {GROUP_SIZE_OPTIONS.map((gs) => {
+            const isChecked = selectedGroupSizes.includes(gs.id);
+            return (
+              <label
+                key={gs.id}
+                onClick={() => toggleGroupSize(gs.id)}
+                className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
+              >
+                <div
+                  className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${isChecked
+                    ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                    : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                    }`}
+                >
+                  {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+                <span className="font-medium text-xs text-gray-700">{gs.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 7. Trip Inclusions (NEW FILTER OPTION) */}
+      <div className="pt-2 border-t border-gray-100">
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Trip Inclusions</span>
+          </label>
+          {selectedInclusions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedInclusions([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          {INCLUSION_OPTIONS.map((inc) => {
+            const isChecked = selectedInclusions.includes(inc.id);
+            return (
+              <label
+                key={inc.id}
+                onClick={() => toggleInclusion(inc.id)}
+                className="flex items-center gap-2 text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1.5 group"
+              >
+                <div
+                  className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${isChecked
+                    ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+                    : 'border-gray-300 bg-white group-hover:border-emerald-600'
+                    }`}
+                >
+                  {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+                <span className="font-medium text-xs text-gray-700">{inc.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 8. Activity & Difficulty Level (NEW FILTER OPTION) */}
+      <div className="pt-2 border-t border-gray-100">
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-gray-800">Difficulty Level</label>
+          {selectedDifficulties.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedDifficulties([])}
+              className="text-[11px] text-gray-400 hover:text-gray-700 font-medium"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          {DIFFICULTY_OPTIONS.map((diff) => {
+            const isChecked = selectedDifficulties.includes(diff.id);
+            return (
+              <label
+                key={diff.id}
+                onClick={() => toggleDifficulty(diff.id)}
+                className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 transition-colors group"
+              >
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-all ${isChecked
                       ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
                       : 'border-gray-300 bg-white group-hover:border-emerald-600'
-                  }`}
-                >
-                  {minRating >= 4.5 && <Check className="w-3 h-3 stroke-[3]" />}
+                      }`}
+                  >
+                    {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                  </div>
+                  <span className="font-medium text-xs text-gray-800">{diff.label}</span>
                 </div>
               </label>
+            );
+          })}
+        </div>
+      </div>
 
-              {/* Departure City Quick Filter */}
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                  Starting City
-                </label>
-                <div className="relative">
-                  <select
-                    value={startCityFilter}
-                    onChange={(e) => setStartCityFilter(e.target.value)}
-                    className="w-full appearance-none px-3 py-1.5 rounded-xl border border-gray-200 text-xs text-gray-800 bg-white focus:outline-none focus:border-primary pr-7 cursor-pointer"
-                  >
-                    {START_CITIES.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-            </div>
+      {/* 9. Availability & Rating (NEW FILTER OPTIONS) */}
+      <div className="pt-2 border-t border-gray-100 space-y-3">
+        <label className="text-xs font-bold text-gray-800 block">Preferences & Trust</label>
 
-            
+        {/* Instant Open Spots Only Toggle */}
+        <label
+          onClick={() => setOnlyAvailableSpots(!onlyAvailableSpots)}
+          className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 group"
+        >
+          <span className="font-medium text-xs text-gray-800">Open Spots Available Only</span>
+          <div
+            className={`w-8 h-4 rounded-full p-0.5 transition-colors ${onlyAvailableSpots ? 'bg-[#0D5A46]' : 'bg-gray-300'
+              }`}
+          >
+            <div
+              className={`w-3 h-3 rounded-full bg-white transition-transform ${onlyAvailableSpots ? 'translate-x-4' : 'translate-x-0'
+                }`}
+            />
+          </div>
+        </label>
+
+        {/* 4.5+ Star Rating Chip */}
+        <label
+          onClick={() => setMinRating(minRating > 0 ? 0 : 4.5)}
+          className="flex items-center justify-between text-xs text-gray-700 hover:text-gray-900 cursor-pointer select-none py-1 px-1.5 rounded-lg hover:bg-gray-50 group"
+        >
+          <div className="flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+            <span className="font-medium text-xs text-gray-800">Top Rated (4.5★ &amp; above)</span>
+          </div>
+          <div
+            className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${minRating >= 4.5
+              ? 'bg-[#0D5A46] border-[#0D5A46] text-white'
+              : 'border-gray-300 bg-white group-hover:border-emerald-600'
+              }`}
+          >
+            {minRating >= 4.5 && <Check className="w-3 h-3 stroke-[3]" />}
+          </div>
+        </label>
+
+        {/* Departure City Quick Filter */}
+        <div>
+          <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+            Starting City
+          </label>
+          <div className="relative">
+            <select
+              value={startCityFilter}
+              onChange={(e) => setStartCityFilter(e.target.value)}
+              className="w-full appearance-none px-3 py-1.5 rounded-xl border border-gray-200 text-xs text-gray-800 bg-white focus:outline-none focus:border-primary pr-7 cursor-pointer"
+            >
+              {START_CITIES.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        </div>
+      </div>
+
+
 
       {!isDrawer && (
         <div className="pt-3 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="w-full py-2.5 px-4 rounded-xl border border-gray-200 hover:border-emerald-500/60 text-xs font-semibold text-gray-700 hover:text-emerald-800 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset All Filters</span>
-              </button>
-            </div>
-          
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="w-full py-2.5 px-4 rounded-xl border border-gray-200 hover:border-emerald-500/60 text-xs font-semibold text-gray-700 hover:text-emerald-800 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset All Filters</span>
+          </button>
+        </div>
+
       )}
     </>
   );
@@ -1029,12 +1020,16 @@ export const FindTripPage: React.FC = () => {
       {/* ========================================================================= */}
       <section className="relative overflow-hidden border-b border-gray-200/80 bg-[#E8F4EE]">
         {/* Mountain Vista Background with Hiker on Right */}
-        <div
-          className="absolute inset-0 bg-cover bg-right"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=85')`,
-            backgroundPosition: 'right 20% center',
-          }}
+        <SafeImage
+          src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=78"
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+          widthHint={1200}
+          sizes="100vw"
+          containerClassName="hidden"
+          className="absolute inset-0 w-full h-full object-cover object-[right_20%_center]"
+          fallback={null}
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}
@@ -1197,11 +1192,10 @@ export const FindTripPage: React.FC = () => {
                   key={tab}
                   type="button"
                   onClick={() => setActiveCategoryTab(tab)}
-                  className={`px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#0D5A46] text-white shadow-xs'
-                      : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
-                  }`}
+                  className={`px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${isSelected
+                    ? 'bg-[#0D5A46] text-white shadow-xs'
+                    : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200/90 hover:bg-gray-50'
+                    }`}
                 >
                   {tab}
                 </button>

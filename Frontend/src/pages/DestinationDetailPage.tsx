@@ -167,6 +167,9 @@ export const DestinationDetailPage: React.FC = () => {
             src={currentHeroImage}
             alt={destination.name}
             loading="eager"
+            fetchPriority="high"
+            widthHint={1200}
+            sizes="(max-width: 768px) 100vw, 1200px"
             containerClassName="absolute inset-0 w-full h-full"
             className="absolute inset-0 w-full h-full object-cover transition-all duration-500"
           />

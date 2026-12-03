@@ -1,6 +1,6 @@
 import React from 'react';
 import { User } from '../../types';
-import { resolveImageUrl } from '../../lib/media';
+import { buildResponsiveImage } from '../../lib/media';
 
 export interface AvatarProps {
   src?: string;
@@ -9,13 +9,23 @@ export interface AvatarProps {
   className?: string;
 }
 
+const AVATAR_PX: Record<NonNullable<AvatarProps['size']>, number> = {
+  xs: 24,
+  sm: 32,
+  md: 40,
+  lg: 48,
+  xl: 64,
+  '2xl': 96,
+};
+
 export const Avatar: React.FC<AvatarProps> = ({
   src,
   name,
   size = 'md',
   className = '',
 }) => {
-  const resolvedSrc = resolveImageUrl(src);
+  const px = AVATAR_PX[size] || 40;
+  const resolvedSrc = buildResponsiveImage(src, { widthHint: px <= 48 ? 120 : 240 }).src;
   const [imgError, setImgError] = React.useState(false);
 
   React.useEffect(() => {
@@ -50,6 +60,10 @@ export const Avatar: React.FC<AvatarProps> = ({
         <img
           src={resolvedSrc}
           alt={name}
+          width={px}
+          height={px}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
           onError={() => setImgError(true)}
         />

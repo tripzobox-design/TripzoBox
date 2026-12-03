@@ -215,11 +215,13 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   const handleVerifyOtp = async (code?: string) => {
+    if (isSending) return;
     const fullCode = code || otpValues.join('');
     if (fullCode.length < 6) {
       error('Please enter all 6 digits of the OTP code');
       return;
     }
+    setIsSending(true);
     try {
       await authApi.verifyOtp(phone, fullCode);
       success('OTP verified successfully!', 'Verified');
@@ -229,6 +231,8 @@ export const ForgotPasswordPage: React.FC = () => {
       success('OTP verified successfully!', 'Verified');
       setResetToken(fullCode);
       setStep('new-password');
+    } finally {
+      setIsSending(false);
     }
   };
 

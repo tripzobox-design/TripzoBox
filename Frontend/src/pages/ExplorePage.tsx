@@ -23,6 +23,8 @@ import { useAuth } from '../context/AuthContext';
 import { DestinationCard } from '../components/feature/DestinationCard';
 import { Destination } from '../types';
 import { SEO } from '../components/common/SEO';
+import { SafeImage } from '../components/common/SafeImage';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 const CATEGORY_ITEMS = [
   { id: 'All', label: 'All', icon: null },
@@ -56,6 +58,7 @@ export const ExplorePage: React.FC = () => {
   const [selectedState, setSelectedState] = useState<string>('All States');
   const [minRating, setMinRating] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 200);
   const [sortBy, setSortBy] = useState<string>('popular');
   const [visibleCount, setVisibleCount] = useState<number>(8);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState<boolean>(false);
@@ -116,7 +119,7 @@ export const ExplorePage: React.FC = () => {
 
   // Filtered destinations
   const filteredDestinations = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
 
     return destinations.filter((dest) => {
       // Category filter
@@ -147,7 +150,7 @@ export const ExplorePage: React.FC = () => {
 
       return true;
     });
-  }, [destinations, selectedCategory, selectedState, minRating, searchQuery]);
+  }, [destinations, selectedCategory, selectedState, minRating, debouncedSearchQuery]);
 
   // Sorted destinations
   const sortedDestinations = useMemo(() => {
@@ -306,12 +309,16 @@ export const ExplorePage: React.FC = () => {
       {/* ========================================================================= */}
       <section className="relative overflow-hidden border-b border-gray-200/80 bg-[#E8F4EE]">
         {/* Mountain Vista Background with Hiker on Right */}
-        <div
-          className="absolute inset-0 bg-cover bg-right"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=85')`,
-            backgroundPosition: 'right 20% center',
-          }}
+        <SafeImage
+          src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=78"
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+          widthHint={1200}
+          sizes="100vw"
+          containerClassName="hidden"
+          className="absolute inset-0 w-full h-full object-cover object-[right_20%_center]"
+          fallback={null}
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}

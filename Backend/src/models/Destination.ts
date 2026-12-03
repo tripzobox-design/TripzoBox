@@ -77,6 +77,10 @@ DestinationSchema.pre('save', function (next) {
   next();
 });
 
+DestinationSchema.index({ isPublic: 1, category: 1, rating: -1, createdAt: -1 });
+DestinationSchema.index({ 'createdBy.id': 1 });
+DestinationSchema.index({ isHiddenSpot: 1 });
+
 export const Destination: Model<IDestination> = mongoose.model<IDestination>(
   'Destination',
   DestinationSchema

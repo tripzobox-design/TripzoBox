@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
-import { resolveImageUrl } from '../../lib/media';
+import { buildResponsiveImage } from '../../lib/media';
 
 export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src?: string | null;
   fallback?: React.ReactNode;
   containerClassName?: string;
+  widthHint?: number;
+  responsive?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 export const SafeImage: React.FC<SafeImageProps> = ({
@@ -18,9 +21,16 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   onLoad,
   loading = 'lazy',
   decoding = 'async',
+  widthHint,
+  sizes,
+  responsive = true,
+  fetchPriority,
   ...rest
 }) => {
-  const resolvedSrc = resolveImageUrl(src);
+  const responsiveImg = responsive
+    ? buildResponsiveImage(src, { widthHint, sizes })
+    : { src: buildResponsiveImage(src, { widthHint: 1600 }).src };
+  const resolvedSrc = responsiveImg.src;
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -50,10 +60,14 @@ export const SafeImage: React.FC<SafeImageProps> = ({
     );
   }
 
+  const priorityProps = fetchPriority ? ({ fetchpriority: fetchPriority } as Record<string, string>) : {};
+
   return (
     <img
       ref={imgRef}
       src={resolvedSrc}
+      srcSet={responsive ? responsiveImg.srcSet : undefined}
+      sizes={responsive ? (sizes || responsiveImg.sizes) : undefined}
       alt={alt}
       loading={loading}
       decoding={decoding}
@@ -68,6 +82,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
         setFailed(true);
         onError?.(e);
       }}
+      {...priorityProps}
       {...rest}
     />
   );

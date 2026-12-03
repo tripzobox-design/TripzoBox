@@ -139,5 +139,10 @@ StorySchema.pre('save', function (this: IStory, next) {
   next();
 });
 
+StorySchema.index({ visibility: 1, status: 1, createdAt: -1 });
+StorySchema.index({ likes: -1, views: -1 });
+StorySchema.index({ likedBy: 1 });
+StorySchema.index({ createdAt: -1 });
+
 export const Story: Model<IStory> = mongoose.model<IStory>('Story', StorySchema);
 

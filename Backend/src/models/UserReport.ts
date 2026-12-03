@@ -79,6 +79,10 @@ UserReportSchema.pre('save', function (next) {
   next();
 });
 
+UserReportSchema.index({ reporterId: 1, createdAt: -1 });
+UserReportSchema.index({ status: 1, createdAt: -1 });
+UserReportSchema.index({ targetType: 1, createdAt: -1 });
+
 export const UserReport: Model<IUserReport> = mongoose.model<IUserReport>(
   'UserReport',
   UserReportSchema

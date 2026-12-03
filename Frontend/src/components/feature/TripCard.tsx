@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { SafeImage } from '../common/SafeImage';
 import { Avatar } from '../ui/Avatar';
 import { DeleteTripModal } from './DeleteTripModal';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 
 export interface TripCardProps {
   trip: Trip;
@@ -49,7 +50,7 @@ export const formatTripDate = (dateStr?: string) => {
   return dateStr;
 };
 
-export const TripCard: React.FC<TripCardProps> = ({
+export const TripCard: React.FC<TripCardProps> = React.memo(({
   trip,
   showSaveButton = true,
   variant = 'vertical',
@@ -57,6 +58,7 @@ export const TripCard: React.FC<TripCardProps> = ({
   onDelete,
   isDeleting = false,
 }) => {
+  const isSmUp = useMediaQuery('(min-width: 640px)');
   const navigate = useNavigate();
   const location = useLocation();
   const { isTripSaved, toggleSaveTrip } = useTrips();
@@ -128,6 +130,10 @@ export const TripCard: React.FC<TripCardProps> = ({
         <SafeImage
           src={coverSrc}
           alt={trip.name}
+          widthHint={240}
+          sizes="112px"
+          width={112}
+          height={96}
           containerClassName="w-full h-full"
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
@@ -270,17 +276,24 @@ export const TripCard: React.FC<TripCardProps> = ({
     </div>
   );
 
+  // On mobile viewports only mount the compact mobile card to halve DOM nodes & duplicate images
+  if (!isSmUp) {
+    return (
+      <>
+        {mobileDiaryStyleCard}
+        {deleteModalElement}
+      </>
+    );
+  }
+
   // Horizontal / Diary-style layout (matching Travel Diary entry cards with full clarity)
   if (variant === 'horizontal') {
     return (
       <>
-        {/* Mobile View: Render compact diary-style horizontal card */}
-        {mobileDiaryStyleCard}
-
         {/* Tablet / Desktop View: Full horizontal wide card */}
         <div
           onClick={() => navigate(targetPath)}
-          className="hidden sm:flex group relative flex-row items-center justify-between p-3.5 sm:p-5 bg-white rounded-2xl border border-gray-200/90 shadow-subtle hover:shadow-card hover:border-emerald-500/40 transition-all duration-200 gap-3.5 sm:gap-5 text-left cursor-pointer w-full"
+          className="flex group relative flex-row items-center justify-between p-3.5 sm:p-5 bg-white rounded-2xl border border-gray-200/90 shadow-subtle hover:shadow-card hover:border-emerald-500/40 transition-all duration-200 gap-3.5 sm:gap-5 text-left cursor-pointer w-full"
         >
         <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
           {/* Landscape Thumbnail (Matching Diary Screen) */}
@@ -288,6 +301,10 @@ export const TripCard: React.FC<TripCardProps> = ({
             <SafeImage
               src={coverSrc}
               alt={trip.name}
+              widthHint={400}
+              sizes="160px"
+              width={160}
+              height={112}
               containerClassName="w-full h-full"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
@@ -496,19 +513,20 @@ export const TripCard: React.FC<TripCardProps> = ({
 
   return (
     <>
-      {/* Mobile View: Render compact diary-style horizontal card */}
-      {mobileDiaryStyleCard}
-
       {/* Desktop View: Keep 3-column vertical grid card */}
       <div
         onClick={() => navigate(targetPath)}
-        className="hidden sm:flex group bg-white rounded-2xl border border-gray-200/90 hover:border-emerald-500/40 hover:shadow-card hover:-translate-y-1 transition-all duration-300 cursor-pointer flex-col text-left overflow-hidden"
+        className="flex group bg-white rounded-2xl border border-gray-200/90 hover:border-emerald-500/40 hover:shadow-card hover:-translate-y-1 transition-all duration-300 cursor-pointer flex-col text-left overflow-hidden"
       >
       {/* 1. Cover Image with Badge & Bookmark */}
       <div className="relative w-full aspect-[16/10] overflow-hidden bg-gray-100">
         <SafeImage
           src={coverSrc}
           alt={trip.name}
+          widthHint={400}
+          sizes="(max-width: 1024px) 50vw, 400px"
+          width={400}
+          height={250}
           containerClassName="w-full h-full"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
@@ -667,5 +685,6 @@ export const TripCard: React.FC<TripCardProps> = ({
     {deleteModalElement}
     </>
   );
-};
+});
+TripCard.displayName = 'TripCard';
 export default TripCard;

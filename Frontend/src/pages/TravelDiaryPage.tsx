@@ -11,6 +11,7 @@ import { StoriesPage, DiaryStoriesTab } from './StoriesPage';
 import { DiaryEntry } from '../types';
 import { Modal } from '../components/ui/Modal';
 import { Input, Textarea, Select } from '../components/ui/Input';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 export const TravelDiaryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -35,6 +36,7 @@ export const TravelDiaryPage: React.FC = () => {
   const paramTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<DiaryStoriesTab>(() => resolveTabFromParam(paramTab));
   const [entrySearchQuery, setEntrySearchQuery] = useState('');
+  const debouncedEntrySearchQuery = useDebouncedValue(entrySearchQuery, 200);
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null);
 
   // Sync tab with URL
@@ -60,7 +62,7 @@ export const TravelDiaryPage: React.FC = () => {
   );
 
   const visibleEntries = useMemo(() => {
-    const q = entrySearchQuery.trim().toLowerCase();
+    const q = debouncedEntrySearchQuery.trim().toLowerCase();
     if (!q) return entries;
     return entries.filter(
       (entry) =>
@@ -69,7 +71,7 @@ export const TravelDiaryPage: React.FC = () => {
         entry.text.toLowerCase().includes(q) ||
         entry.date.toLowerCase().includes(q)
     );
-  }, [entries, entrySearchQuery]);
+  }, [entries, debouncedEntrySearchQuery]);
 
   // Edit form state
   const [editPlace, setEditPlace] = useState('');

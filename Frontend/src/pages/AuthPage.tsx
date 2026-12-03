@@ -35,7 +35,6 @@ import {
   Key,
   ShieldCheck,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { Logo } from '../components/ui/Logo';
 import { AuthStepper } from '../components/auth/AuthStepper';
 import { SocialAuthButtons } from '../components/auth/SocialAuthButtons';
@@ -48,6 +47,13 @@ import { authApi, configApi, getBackendOrigin, warmBackend } from '../lib/api';
 import { SEO } from '../components/common/SEO';
 import { SafeImage } from '../components/common/SafeImage';
 import { Avatar } from '../components/ui/Avatar';
+import { optimizeImageForUpload, readFileAsDataUrl } from '../lib/media';
+
+const triggerConfetti = (opts: Record<string, any>) => {
+  void import('canvas-confetti')
+    .then((m) => m.default(opts))
+    .catch(() => {});
+};
 
 export interface AuthPageProps {
   initialMode?: 'signup' | 'login';
@@ -201,19 +207,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [birthDate, setBirthDate] = useState(isLoggedIn ? user.birthDate || '' : '');
   const [country, setCountry] = useState(isLoggedIn ? user.country || '' : '');
 
-  const handleSignupAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSignupAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       error('Please select a JPG, PNG, or WebP image.', 'Invalid Image');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSignupAvatar(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    try {
+      const compact = await optimizeImageForUpload(file, {
+        maxDimension: 512,
+        quality: 0.8,
+        minBytesToCompress: 10240,
+      });
+      const dataUrl = await readFileAsDataUrl(compact);
+      if (dataUrl) setSignupAvatar(dataUrl);
+    } catch {
+      error('Could not process selected profile picture.', 'Invalid Image');
+    }
   };
 
   // Form Inputs: Step 3 (Preferences)
@@ -358,7 +370,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
           authenticatedUser = await completeOAuthSession();
         }
 
-        confetti({
+        triggerConfetti({
           particleCount: 100,
           spread: 70,
           origin: { y: 0.5 },
@@ -474,7 +486,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         selectedEmail.trim(),
         selectedName || selectedEmail.split('@')[0]
       );
-      confetti({
+      triggerConfetti({
         particleCount: 100,
         spread: 70,
         origin: { y: 0.5 },
@@ -503,22 +515,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   // Step 3 -> Create Account & Verification
   const handleStep3Submit = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      updateProfile({
-        travelInterests: selectedInterests,
-        travelStyle,
-      });
-      setIsLoading(false);
-      // Trigger subtle celebration
-      confetti({
-        particleCount: 60,
-        spread: 60,
-        origin: { y: 0.6 },
-      });
-      setSignUpStep('verify-email');
-      setResendCooldown(60);
-    }, 400);
+    updateProfile({
+      travelInterests: selectedInterests,
+      travelStyle,
+    });
+    // Trigger subtle celebration
+    triggerConfetti({
+      particleCount: 60,
+      spread: 60,
+      origin: { y: 0.6 },
+    });
+    setSignUpStep('verify-email');
+    setResendCooldown(60);
   };
 
   // Toggle Interest Pill
@@ -564,15 +572,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         // BroadcastChannel unsupported fallback
       }
 
-      confetti({
+      triggerConfetti({
         particleCount: 80,
         spread: 60,
         origin: { y: 0.5 },
       });
       success('Email verified successfully! Welcome to TripzoBox.', 'Account Activated');
-      setTimeout(() => {
-        navigate(getRedirectTarget(), { replace: true });
-      }, 350);
+      navigate(getRedirectTarget(), { replace: true });
     },
     [emailOrPhone, updateProfile, success, navigate, getRedirectTarget]
   );

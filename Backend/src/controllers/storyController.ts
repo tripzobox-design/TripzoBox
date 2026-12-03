@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { Story, IStory } from '../models/Story.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { escapeRegex } from '../utils/regex.js';
 
 export const getStories = async (
   req: AuthRequest,
@@ -56,7 +57,7 @@ export const getStories = async (
     // Search query
     const searchTerm = (search || q || '').trim();
     if (searchTerm) {
-      const regex = new RegExp(searchTerm, 'i');
+      const regex = new RegExp(escapeRegex(searchTerm), 'i');
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
@@ -71,12 +72,12 @@ export const getStories = async (
 
     // Destination filter
     if (destination && destination.trim()) {
-      query.destination = new RegExp(destination.trim(), 'i');
+      query.destination = new RegExp(escapeRegex(destination.trim()), 'i');
     }
 
     // Trip Type
     if (tripType && tripType !== 'All') {
-      query.tripType = new RegExp(tripType.trim(), 'i');
+      query.tripType = new RegExp(escapeRegex(tripType.trim()), 'i');
     }
 
     // Duration
@@ -93,7 +94,7 @@ export const getStories = async (
     // Styles
     if (styles) {
       const styleList = (Array.isArray(styles) ? styles : styles.split(',')).map(
-        (s) => new RegExp(s.trim(), 'i')
+        (s) => new RegExp(escapeRegex(s.trim()), 'i')
       );
       if (styleList.length > 0) {
         query.travelStyle = { $in: styleList };
@@ -103,7 +104,7 @@ export const getStories = async (
     // Languages
     if (languages) {
       const langList = (Array.isArray(languages) ? languages : languages.split(',')).map(
-        (l) => new RegExp(l.trim(), 'i')
+        (l) => new RegExp(escapeRegex(l.trim()), 'i')
       );
       if (langList.length > 0) {
         query.languages = { $in: langList };
@@ -114,16 +115,25 @@ export const getStories = async (
     if (sortBy === 'popular') sort = { likes: -1, views: -1 };
     else if (sortBy === 'rating') sort = { rating: -1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.max(1, parseInt(limit, 10));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 9));
     const skip = (pageNum - 1) * limitNum;
 
     const [stories, total] = await Promise.all([
-      Story.find(query).sort(sort).skip(skip).limit(limitNum),
+      Story.find(query)
+        .select('-__v -fullContent -entries -commentsList -likedBy')
+        .sort(sort)
+        .skip(skip)
+        .limit(limitNum)
+        .lean(),
       Story.countDocuments(query),
     ]);
 
-    res.setHeader('Cache-Control', 'no-store');
+    if (req.user) {
+      res.setHeader('Cache-Control', 'private, no-cache');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=300');
+    }
     sendSuccess(res, stories, 'Stories retrieved successfully', 200, {
       page: pageNum,
       limit: limitNum,

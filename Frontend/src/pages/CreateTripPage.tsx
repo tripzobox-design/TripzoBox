@@ -28,11 +28,10 @@ import {
   CheckCircle2,
   Loader2,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { uploadMediaFile } from '../lib/media';
+import { uploadMediaBatch } from '../lib/media';
 import { sanitizeItinerary } from '../lib/itinerary';
 import { SafeImage } from '../components/common/SafeImage';
 
@@ -188,19 +187,9 @@ export const CreateTripPage: React.FC = () => {
     }
 
     setIsUploadingPhoto(true);
-    const newUploadedUrls: string[] = [];
-
-    for (const file of imageFiles) {
-      try {
-        const uploadedUrl = await uploadMediaFile(file);
-        if (uploadedUrl) {
-          newUploadedUrls.push(uploadedUrl);
-        }
-      } catch (err) {
-        console.warn('Trip image upload failed:', err);
-      }
-    }
-
+    const newUploadedUrls = await uploadMediaBatch(imageFiles, {
+      concurrency: 3,
+    });
     setIsUploadingPhoto(false);
 
     if (newUploadedUrls.length > 0) {
@@ -275,7 +264,8 @@ export const CreateTripPage: React.FC = () => {
       }
 
       try {
-        confetti({
+        const confettiModule = await import('canvas-confetti');
+        confettiModule.default({
           particleCount: 90,
           spread: 65,
           origin: { y: 0.55 },

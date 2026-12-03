@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { DiaryEntry, Story } from '../types';
 import { useAuth } from './AuthContext';
 import { diaryApi, storiesApi } from '../lib/api';
@@ -56,6 +57,9 @@ const DiaryContext = createContext<DiaryContextType | undefined>(undefined);
 
 export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoggedIn } = useAuth();
+  const { pathname } = useLocation();
+  const lastStoriesFetchedAtRef = useRef<number>(0);
+  const lastEntriesFetchedUserRef = useRef<string>('');
 
   const [entries, setEntries] = useState<DiaryEntry[]>(() =>
     isLoggedIn ? loadScopedEntries(user?.id) : []
@@ -81,54 +85,77 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return [];
   });
 
-  // Sync private diary entries & public community stories when auth session changes
+  // Lazy & deduplicated sync for private diary entries + community stories based on active route
   useEffect(() => {
     let active = true;
+    const isAuthOrAdminRoute =
+      pathname.startsWith('/admin') ||
+      pathname === '/login' ||
+      pathname === '/signup' ||
+      pathname === '/forgot-password';
+    const isAnonLanding = !isLoggedIn && pathname === '/';
+    const needsDiaryRoute =
+      pathname.includes('/diary') ||
+      pathname.includes('/stories') ||
+      pathname.includes('/profile') ||
+      pathname.includes('/dashboard') ||
+      pathname.includes('/account-security');
 
     if (!isLoggedIn || !user?.id) {
+      lastEntriesFetchedUserRef.current = '';
       setEntries([]);
     } else {
       setEntries(loadScopedEntries(user.id));
-      diaryApi
-        .getEntries()
-        .then((serverEntries) => {
-          if (active && Array.isArray(serverEntries)) {
-            setEntries(serverEntries);
+      if (needsDiaryRoute && lastEntriesFetchedUserRef.current !== user.id) {
+        lastEntriesFetchedUserRef.current = user.id;
+        diaryApi
+          .getEntries()
+          .then((serverEntries) => {
+            if (active && Array.isArray(serverEntries)) {
+              setEntries(serverEntries);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    if (
+      !isAuthOrAdminRoute &&
+      !isAnonLanding &&
+      Date.now() - lastStoriesFetchedAtRef.current > 30_000
+    ) {
+      lastStoriesFetchedAtRef.current = Date.now();
+      storiesApi
+        .getStories()
+        .then((serverStories) => {
+          if (active && Array.isArray(serverStories)) {
+            const filtered = serverStories.filter((s: Story) => !isDemoStory(s));
+            setStories((prev) => {
+              const byId = new Map(prev.map((item) => [item.id, item]));
+              const merged = filtered.map((serverItem: Story) => {
+                const localItem = byId.get(serverItem.id);
+                if (!localItem) return serverItem;
+                return {
+                  ...serverItem,
+                  views: Math.max(serverItem.views ?? 0, localItem.views ?? 0),
+                };
+              });
+              if (merged.length === 0) {
+                safeStorage.removeItem('tripzobox_stories');
+              } else {
+                safeStorage.setJSON('tripzobox_stories', merged);
+              }
+              return merged;
+            });
           }
         })
         .catch(() => {});
     }
 
-    storiesApi
-      .getStories()
-      .then((serverStories) => {
-        if (active && Array.isArray(serverStories)) {
-          const filtered = serverStories.filter((s: Story) => !isDemoStory(s));
-          setStories((prev) => {
-            const byId = new Map(prev.map((item) => [item.id, item]));
-            const merged = filtered.map((serverItem: Story) => {
-              const localItem = byId.get(serverItem.id);
-              if (!localItem) return serverItem;
-              return {
-                ...serverItem,
-                views: Math.max(serverItem.views ?? 0, localItem.views ?? 0),
-              };
-            });
-            if (merged.length === 0) {
-              safeStorage.removeItem('tripzobox_stories');
-            } else {
-              safeStorage.setJSON('tripzobox_stories', merged);
-            }
-            return merged;
-          });
-        }
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
     };
-  }, [isLoggedIn, user?.id]);
+  }, [isLoggedIn, user?.id, pathname]);
 
   useEffect(() => {
     if (!isLoggedIn || !user?.id) return;

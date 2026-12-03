@@ -19,6 +19,7 @@ import {
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { StoryCard } from '../components/feature/StoryCard';
+import { SafeImage } from '../components/common/SafeImage';
 
 const TRIP_TYPES = ['All', 'Solo', 'Group', 'Family'] as const;
 const DURATIONS = ['All', '1–3 days', '4–7 days', '8+ days'] as const;
@@ -470,12 +471,16 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
       {/* ========================================================================= */}
       <section className="relative overflow-hidden border-b border-gray-200/80 bg-[#E8F4EE]">
         {/* Scenic Panoramic Mountain Landscape Background with Hiker on Right */}
-        <div
-          className="absolute inset-0 bg-cover bg-right"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=85')`,
-            backgroundPosition: 'right 25% center',
-          }}
+        <SafeImage
+          src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=78"
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+          widthHint={1200}
+          sizes="100vw"
+          containerClassName="hidden"
+          className="absolute inset-0 w-full h-full object-cover object-[right_25%_center]"
+          fallback={null}
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}
@@ -917,6 +922,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
               </div>
 
               {/* Story Cards List or Grid */}
+              <div className="min-h-[320px]">
               {visibleStories.length > 0 ? (
                 viewMode === 'list' ? (
                   <div className="space-y-3.5 sm:space-y-4">
@@ -974,6 +980,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                   )}
                 </div>
               )}
+              </div>
             </div>
           )}
 

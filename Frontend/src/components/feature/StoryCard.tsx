@@ -115,6 +115,10 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               <SafeImage
                 src={story.coverImageUrl}
                 alt={story.title}
+                widthHint={240}
+                sizes="144px"
+                width={144}
+                height={96}
                 containerClassName="w-full h-full"
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
@@ -218,8 +222,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           <SafeImage
             src={story.coverImageUrl}
             alt={story.title}
+            widthHint={400}
+            sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 380px"
+            width={400}
+            height={208}
             containerClassName="w-full h-full"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
             fallback={<Camera className="w-8 h-8 text-emerald-700/70" />}
           />
         ) : (

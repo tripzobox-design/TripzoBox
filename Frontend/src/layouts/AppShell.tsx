@@ -21,6 +21,8 @@ import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/ui/Avatar';
 import { SimpleSearchBar } from '../components/ui/SearchBar';
 import { Logo } from '../components/ui/Logo';
+import { prefetchRoute } from '../lib/routePrefetch';
+import { ServerWakeupBanner } from '../components/common/ServerWakeupBanner';
 
 export const AppShell: React.FC = () => {
   const { user, isLoggedIn, logout } = useAuth();
@@ -132,7 +134,8 @@ export const AppShell: React.FC = () => {
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
         {/* TOP BAR */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-border h-16 sm:h-18 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-white md:bg-white/95 md:backdrop-blur-md border-b border-border h-16 sm:h-18 px-4 sm:px-8 flex items-center justify-between gap-4">
+          <div className="absolute inset-x-0 top-0 z-30"><ServerWakeupBanner /></div>
           {/* Mobile Logo (<768px) */}
           <div className="flex items-center gap-2 md:hidden">
             <Logo asLink to="/" size="xs" variant="horizontal" />
@@ -277,12 +280,13 @@ export const AppShell: React.FC = () => {
 
       {/* MOBILE FIXED BOTTOM TAB BAR (<768px) */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-border px-3 py-2 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-border px-3 py-2 flex items-center justify-around"
         aria-label="Mobile Navigation"
       >
         {/* Item 1: Home */}
         <NavLink
           to="/"
+          onTouchStart={() => prefetchRoute('/')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'
@@ -296,6 +300,7 @@ export const AppShell: React.FC = () => {
         {/* Item 2: Travel Vault */}
         <NavLink
           to="/app/vault"
+          onTouchStart={() => prefetchRoute('/app/vault')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'
@@ -309,6 +314,7 @@ export const AppShell: React.FC = () => {
         {/* Item 3: Trips */}
         <NavLink
           to="/app/trips"
+          onTouchStart={() => prefetchRoute('/app/trips')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'
@@ -322,6 +328,7 @@ export const AppShell: React.FC = () => {
         {/* Item 4: Trip Diary */}
         <NavLink
           to="/app/diary"
+          onTouchStart={() => prefetchRoute('/app/diary')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'
@@ -335,6 +342,7 @@ export const AppShell: React.FC = () => {
         {/* Item 5: Explore */}
         <NavLink
           to="/explore"
+          onTouchStart={() => prefetchRoute('/explore')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'
@@ -348,6 +356,7 @@ export const AppShell: React.FC = () => {
         {/* Item 6: Profile */}
         <NavLink
           to="/app/profile"
+          onTouchStart={() => prefetchRoute('/app/profile')}
           className={({ isActive }) =>
             `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
               isActive ? 'text-primary font-bold' : 'text-text-muted hover:text-text'

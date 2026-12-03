@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X, Image as ImageIcon } from 'lucide-react';
-import { resolveImageUrl } from '../../lib/media';
+import { buildResponsiveImage, resolveImageUrl } from '../../lib/media';
 
 interface EcommerceImageGalleryProps {
   images: string[];
@@ -136,11 +136,14 @@ export const EcommerceImageGallery: React.FC<EcommerceImageGalleryProps> = ({
                   </div>
                 ) : (
                   <img
-                    src={img}
+                    src={buildResponsiveImage(img, { widthHint: 240 }).src}
                     alt={`${title} — Photo ${idx + 1}`}
                     onError={() => markImageFailed(img)}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     loading="lazy"
+                    decoding="async"
+                    width={176}
+                    height={112}
                   />
                 )}
 
@@ -265,9 +268,13 @@ export const EcommerceImageGallery: React.FC<EcommerceImageGalleryProps> = ({
                       </div>
                     ) : (
                       <img
-                        src={img}
+                        src={buildResponsiveImage(img, { widthHint: 120 }).src}
                         alt={`Thumbnail ${idx + 1}`}
                         onError={() => markImageFailed(img)}
+                        loading="lazy"
+                        decoding="async"
+                        width={64}
+                        height={64}
                         className="w-full h-full object-cover"
                       />
                     )}

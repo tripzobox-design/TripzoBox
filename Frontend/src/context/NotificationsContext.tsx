@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { NotificationItem } from '../types';
 import { useAuth } from './AuthContext';
 import { useTrips } from './TripsContext';
@@ -42,11 +42,17 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   });
 
-  const refreshNotifications = useCallback(async () => {
+  const lastFetchedAtRef = useRef<number>(0);
+
+  const refreshNotifications = useCallback(async (force = true) => {
     if (!isLoggedIn) {
       setServerNotifications([]);
       return;
     }
+    if (!force && Date.now() - lastFetchedAtRef.current < 5_000) {
+      return;
+    }
+    lastFetchedAtRef.current = Date.now();
     try {
       const data = await notificationsApi.getNotifications();
       if (data?.notifications && Array.isArray(data.notifications)) {
@@ -67,30 +73,27 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
 
-    setServerNotifications([]);
-    void refreshNotifications();
+    void refreshNotifications(false);
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void refreshNotifications();
+        void refreshNotifications(false);
       }
-    }, 8000);
+    }, 20_000);
 
     const handleWake = () => {
       if (document.visibilityState === 'visible') {
-        void refreshNotifications();
+        void refreshNotifications(false);
       }
     };
 
-    window.addEventListener('focus', handleWake);
     document.addEventListener('visibilitychange', handleWake);
 
     return () => {
       window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleWake);
       document.removeEventListener('visibilitychange', handleWake);
     };
-  }, [isLoggedIn, user.id, refreshNotifications]);
+  }, [isLoggedIn, user?.id, refreshNotifications]);
 
   useEffect(() => {
     safeStorage.setJSON(storageKey, readByUser);

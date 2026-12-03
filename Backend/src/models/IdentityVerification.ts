@@ -64,6 +64,9 @@ IdentityVerificationSchema.pre('save', function (next) {
   next();
 });
 
+IdentityVerificationSchema.index({ userId: 1, status: 1, createdAt: -1 });
+IdentityVerificationSchema.index({ status: 1, createdAt: -1 });
+
 export const IdentityVerification: Model<IIdentityVerification> = mongoose.model<IIdentityVerification>(
   'IdentityVerification',
   IdentityVerificationSchema

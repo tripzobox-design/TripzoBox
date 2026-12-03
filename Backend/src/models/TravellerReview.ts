@@ -68,6 +68,8 @@ const TravellerReviewSchema = new Schema<ITravellerReview>(
 
 // Prevent duplicate review for the same traveller on the same trip
 TravellerReviewSchema.index({ tripId: 1, reviewerId: 1, revieweeId: 1 }, { unique: true });
+TravellerReviewSchema.index({ revieweeId: 1, status: 1, createdAt: -1 });
+TravellerReviewSchema.index({ tripId: 1, status: 1, createdAt: -1 });
 
 TravellerReviewSchema.pre('save', function (next) {
   if (!this.id) {

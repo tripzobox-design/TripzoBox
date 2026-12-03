@@ -107,6 +107,9 @@ const JoinRequestSchema = new Schema<IJoinRequest>(
 
 // Prevent duplicate pending requests for the same user and trip
 JoinRequestSchema.index({ tripId: 1, userId: 1, status: 1 });
+JoinRequestSchema.index({ tripId: 1, createdAt: -1 });
+JoinRequestSchema.index({ userId: 1, createdAt: -1 });
+JoinRequestSchema.index({ status: 1, createdAt: -1 });
 
 JoinRequestSchema.pre('save', function (next) {
   if (!this.id) {

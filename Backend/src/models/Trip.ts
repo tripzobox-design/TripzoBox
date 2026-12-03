@@ -184,5 +184,11 @@ TripSchema.pre('save', function (next) {
   next();
 });
 
+TripSchema.index({ 'members.id': 1 });
+TripSchema.index({ savedBy: 1 });
+TripSchema.index({ roomCode: 1 });
+TripSchema.index({ roomType: 1, status: 1, createdAt: -1 });
+TripSchema.index({ createdAt: -1 });
+
 export const Trip: Model<ITrip> = mongoose.model<ITrip>('Trip', TripSchema);
 

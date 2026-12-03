@@ -73,6 +73,10 @@ AdminAuditLogSchema.pre('save', function (next) {
   next();
 });
 
+AdminAuditLogSchema.index({ createdAt: -1 });
+AdminAuditLogSchema.index({ action: 1, createdAt: -1 });
+AdminAuditLogSchema.index({ targetId: 1, createdAt: -1 });
+
 export const AdminAuditLog: Model<IAdminAuditLog> = mongoose.model<IAdminAuditLog>(
   'AdminAuditLog',
   AdminAuditLogSchema

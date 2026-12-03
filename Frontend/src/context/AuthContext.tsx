@@ -96,6 +96,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      // Skip unnecessary /auth/me request for anonymous visitors who have no session indicators
+      if (!token && !hadAuthStatus && !isOAuthCallback) {
+        return;
+      }
+
       try {
         const fetchedUser = await authApi.getMe();
         if (!active) return;

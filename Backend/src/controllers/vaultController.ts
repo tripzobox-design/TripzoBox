@@ -167,6 +167,36 @@ export const createEmergencyContact = async (
   }
 };
 
+export const updateEmergencyContact = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      sendError(res, 'Unauthenticated', 401);
+      return;
+    }
+
+    const { id } = req.params;
+    const contact = await EmergencyContact.findOne({ id, userId: req.user.id });
+    if (!contact) {
+      sendError(res, 'Emergency contact not found', 404);
+      return;
+    }
+
+    if (typeof req.body?.name === 'string') contact.name = req.body.name.trim();
+    if (typeof req.body?.relation === 'string') contact.relation = req.body.relation.trim();
+    if (typeof req.body?.phone === 'string') contact.phone = req.body.phone.trim();
+    if (typeof req.body?.isPrimary === 'boolean') contact.isPrimary = req.body.isPrimary;
+
+    await contact.save();
+    sendSuccess(res, contact, 'Emergency contact updated');
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteEmergencyContact = async (
   req: AuthRequest,
   res: Response,
@@ -590,7 +620,7 @@ export const getVaultSettings = async (
       settings = await VaultSettings.create({
         userId: req.user.id,
         emergencyConfig: {
-          includedDocTypes: ['Passport', 'Insurance'],
+          includedDocTypes: [],
           primaryContact: '',
           secondaryContact: '',
         },
@@ -624,13 +654,77 @@ export const updateEmergencyConfig = async (
       settings = new VaultSettings({ userId: req.user.id });
     }
 
-    settings.emergencyConfig = {
-      ...settings.emergencyConfig,
-      ...req.body,
+    const existingConfig = settings.emergencyConfig || {
+      includedDocTypes: [],
+      primaryContact: '',
+      secondaryContact: '',
     };
+
+    const includedDocTypes = Array.isArray(req.body?.includedDocTypes)
+      ? Array.from(
+          new Set(
+            req.body.includedDocTypes
+              .map((doc: unknown) => (typeof doc === 'string' ? doc.trim() : ''))
+              .filter(Boolean)
+          )
+        )
+      : Array.isArray(existingConfig.includedDocTypes)
+        ? existingConfig.includedDocTypes
+        : [];
+
+    const primaryContact =
+      typeof req.body?.primaryContact === 'string'
+        ? req.body.primaryContact.trim()
+        : typeof existingConfig.primaryContact === 'string'
+          ? existingConfig.primaryContact
+          : '';
+
+    const secondaryContact =
+      typeof req.body?.secondaryContact === 'string'
+        ? req.body.secondaryContact.trim()
+        : typeof existingConfig.secondaryContact === 'string'
+          ? existingConfig.secondaryContact
+          : '';
+
+    settings.emergencyConfig = {
+      includedDocTypes,
+      primaryContact,
+      secondaryContact,
+    };
+    settings.markModified('emergencyConfig');
     await settings.save();
 
     sendSuccess(res, settings.emergencyConfig, 'Emergency access configuration updated');
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const clearEmergencyConfig = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      sendError(res, 'Unauthenticated', 401);
+      return;
+    }
+
+    let settings = await VaultSettings.findOne({ userId: req.user.id });
+    if (!settings) {
+      settings = new VaultSettings({ userId: req.user.id });
+    }
+
+    settings.emergencyConfig = {
+      includedDocTypes: [],
+      primaryContact: '',
+      secondaryContact: '',
+    };
+    settings.markModified('emergencyConfig');
+    await settings.save();
+
+    sendSuccess(res, settings.emergencyConfig, 'Emergency access information deleted');
   } catch (error) {
     next(error);
   }

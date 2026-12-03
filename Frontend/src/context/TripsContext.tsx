@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Trip } from '../types';
 import { useAuth } from './AuthContext';
 import { tripsApi } from '../lib/api';
@@ -16,8 +17,8 @@ interface TripsContextType {
     tripData: Omit<Trip, 'id' | 'leader' | 'members' | 'status'> &
       Partial<Pick<Trip, 'id' | 'roomType' | 'roomCode' | 'status'>>
   ) => Promise<Trip>;
-  acceptJoinRequest: (tripId: string, applicantId: string, applicantUser?: any, requestId?: string) => void;
-  declineJoinRequest: (tripId: string, applicantId: string, requestId?: string) => void;
+  acceptJoinRequest: (tripId: string, applicantId: string, applicantUser?: any, requestId?: string, skipApi?: boolean) => void;
+  declineJoinRequest: (tripId: string, applicantId: string, requestId?: string, skipApi?: boolean) => void;
   updateTripRoomType: (tripId: string, roomType: 'public' | 'private') => void;
   updateTripDetails: (tripId: string, updates: Partial<Trip>) => Promise<void>;
   deleteTrip: (tripId: string) => Promise<void>;
@@ -37,6 +38,11 @@ const readStored = <T,>(key: string, fallback: T): T => {
 
 export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoggedIn } = useAuth();
+  const { pathname } = useLocation();
+  const lastFetchedSessionRef = useRef<string>('');
+  const lastFetchedAtRef = useRef<number>(0);
+  const lastSavedFetchedUserRef = useRef<string>('');
+  const savingLockRef = useRef<Set<string>>(new Set());
 
   const [trips, setTrips] = useState<Trip[]>(() => {
     return readStored<Trip[]>('tripzobox_trips', []);
@@ -55,7 +61,17 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   });
 
-  const refreshTrips = async () => {
+  const refreshTrips = useCallback(async (force = true) => {
+    const sessionKey = isLoggedIn ? user?.id || 'auth' : 'anon';
+    if (
+      !force &&
+      lastFetchedSessionRef.current === sessionKey &&
+      Date.now() - lastFetchedAtRef.current < 30_000
+    ) {
+      return;
+    }
+    lastFetchedSessionRef.current = sessionKey;
+    lastFetchedAtRef.current = Date.now();
     try {
       const serverTrips = await tripsApi.getTrips();
       if (Array.isArray(serverTrips)) {
@@ -69,14 +85,24 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (e) {
       // Backend offline or unreachable, keep cached trips
     }
-  };
+  }, [isLoggedIn, user?.id]);
 
-  // Synchronize with backend API whenever session or active user changes
+  // Synchronize with backend API only on non-auth/non-admin routes and deduplicate auth resolution
   useEffect(() => {
     let active = true;
-    refreshTrips();
+    const isAuthOrAdminRoute =
+      pathname.startsWith('/admin') ||
+      pathname === '/login' ||
+      pathname === '/signup' ||
+      pathname === '/forgot-password';
+    const isAnonLanding = !isLoggedIn && pathname === '/';
+
+    if (!isAuthOrAdminRoute && !isAnonLanding) {
+      void refreshTrips(false);
+    }
 
     if (!isLoggedIn || !user?.id) {
+      lastSavedFetchedUserRef.current = '';
       setSavedTripIds([]);
       setJoinRequests({});
       return () => {
@@ -92,19 +118,22 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       )
     );
 
-    tripsApi
-      .getSavedTrips()
-      .then((data) => {
-        if (active && Array.isArray(data?.savedTripIds)) {
-          setSavedTripIds(data.savedTripIds);
-        }
-      })
-      .catch(() => {});
+    if (!isAuthOrAdminRoute && lastSavedFetchedUserRef.current !== user.id) {
+      lastSavedFetchedUserRef.current = user.id;
+      tripsApi
+        .getSavedTrips()
+        .then((data) => {
+          if (active && Array.isArray(data?.savedTripIds)) {
+            setSavedTripIds(data.savedTripIds);
+          }
+        })
+        .catch(() => {});
+    }
 
     return () => {
       active = false;
     };
-  }, [isLoggedIn, user?.id]);
+  }, [isLoggedIn, user?.id, pathname, refreshTrips]);
 
   useEffect(() => {
     safeStorage.setJSON('tripzobox_trips', trips);
@@ -127,10 +156,17 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [joinRequests, isLoggedIn, user?.id]);
 
   const toggleSaveTrip = (tripId: string) => {
+    if (savingLockRef.current.has(tripId)) return;
+    savingLockRef.current.add(tripId);
     setSavedTripIds((prev) =>
       prev.includes(tripId) ? prev.filter((id) => id !== tripId) : [...prev, tripId]
     );
-    tripsApi.toggleSaveTrip(tripId).catch(() => {});
+    tripsApi
+      .toggleSaveTrip(tripId)
+      .catch(() => {})
+      .finally(() => {
+        savingLockRef.current.delete(tripId);
+      });
   };
 
   const isTripSaved = (tripId: string) => savedTripIds.includes(tripId);
@@ -229,7 +265,7 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return savedTrip;
   };
 
-  const acceptJoinRequest = (tripId: string, applicantId: string, applicantUser?: any, requestId?: string) => {
+  const acceptJoinRequest = (tripId: string, applicantId: string, applicantUser?: any, requestId?: string, skipApi = false) => {
     setTrips((prevTrips) =>
       prevTrips.map((t) => {
         if (t.id === tripId) {
@@ -266,10 +302,12 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       })
     );
 
-    tripsApi.acceptRequest(tripId, requestId || applicantId).catch(() => {});
+    if (!skipApi) {
+      tripsApi.acceptRequest(tripId, requestId || applicantId).catch(() => {});
+    }
   };
 
-  const declineJoinRequest = (tripId: string, applicantId: string, requestId?: string) => {
+  const declineJoinRequest = (tripId: string, applicantId: string, requestId?: string, skipApi = false) => {
     setTrips((prevTrips) =>
       prevTrips.map((t) => {
         if (t.id === tripId) {
@@ -284,7 +322,9 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       })
     );
 
-    tripsApi.declineRequest(tripId, requestId || applicantId).catch(() => {});
+    if (!skipApi) {
+      tripsApi.declineRequest(tripId, requestId || applicantId).catch(() => {});
+    }
   };
 
   const updateTripRoomType = (tripId: string, roomType: 'public' | 'private') => {

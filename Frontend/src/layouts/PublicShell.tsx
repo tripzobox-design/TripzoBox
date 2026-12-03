@@ -23,6 +23,8 @@ import { NotificationBell } from '../components/common/NotificationBell';
 import { useNotifications } from '../context/NotificationsContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { warmBackend } from '../lib/api';
+import { prefetchRoute } from '../lib/routePrefetch';
+import { ServerWakeupBanner } from '../components/common/ServerWakeupBanner';
 
 // Mobile bottom navigation items for authenticated users
 const MOBILE_NAV_ITEMS = [
@@ -99,9 +101,10 @@ export const PublicShell: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-light-bg text-text selection:bg-accent selection:text-text">
       {/* Top Nav: Full-width sticky light-themed navbar across all pages */}
-      <header className={`sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-border transition-all duration-200 transform-gpu will-change-transform ${
+      <header className={`sticky top-0 z-50 w-full bg-white lg:bg-white/95 lg:backdrop-blur-md border-b border-border transition-shadow duration-200 transform-gpu will-change-transform ${
         isScrolled ? 'shadow-subtle' : 'shadow-xs'
       }`}>
+        <ServerWakeupBanner />
         <div className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
           {/* Logo: Consistent light theme with brand colors */}
           <Logo asLink to="/" size="md" variant="horizontal" inverted={false} className="min-w-0 shrink-0" />
@@ -112,6 +115,8 @@ export const PublicShell: React.FC = () => {
               <NavLink
                 key={link.label}
                 to={link.path}
+                onMouseEnter={() => prefetchRoute(link.path)}
+                onFocus={() => prefetchRoute(link.path)}
                 className={() =>
                   `whitespace-nowrap rounded-lg px-1.5 py-2 text-xs xl:text-sm font-medium transition-colors hover:text-primary relative ${
                     isNavActive(link.path) ? 'text-primary font-semibold' : 'text-text-muted'
@@ -295,7 +300,7 @@ export const PublicShell: React.FC = () => {
       {/* ── Mobile Bottom Navigation (Hidden on lg+) ── */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed bottom-0 inset-x-0 z-50 lg:hidden bg-white/95 backdrop-blur-md border-t border-border shadow-[0_-2px_16px_rgba(0,0,0,0.08)] pb-[env(safe-area-inset-bottom)] transform-gpu will-change-transform"
+        className="fixed bottom-0 inset-x-0 z-50 lg:hidden bg-white border-t border-border shadow-[0_-2px_12px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)] transform-gpu will-change-transform"
       >
         <div className="flex items-stretch h-[58px] min-h-[48px] px-0.5">
           {[
@@ -316,6 +321,8 @@ export const PublicShell: React.FC = () => {
               <Link
                 key={label}
                 to={path}
+                onMouseEnter={() => prefetchRoute(path)}
+                onTouchStart={() => prefetchRoute(path)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={label}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 min-w-0 px-0.5 transition-colors duration-150 py-1 touch-manipulation ${

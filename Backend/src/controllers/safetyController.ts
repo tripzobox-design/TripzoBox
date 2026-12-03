@@ -943,13 +943,30 @@ export const getReviewableCompanions = async (
     const userId = req.user.id;
     const userTrips = await Trip.find({
       $or: [{ 'leader.id': userId }, { 'members.id': userId }],
-    });
+    })
+      .select('id name endDate status leader members')
+      .lean();
 
     const now = new Date();
     const completedTrips = userTrips.filter((t) => {
       const isPast = t.endDate && !isNaN(new Date(t.endDate).getTime()) && new Date(t.endDate) <= now;
       return (t.status as string) === 'completed' || t.status === 'closed' || isPast;
     });
+
+    const completedTripIds = completedTrips.map((t) => t.id);
+    const existingReviews =
+      completedTripIds.length > 0
+        ? await TravellerReview.find({
+            tripId: { $in: completedTripIds },
+            reviewerId: userId,
+          })
+            .select('-__v')
+            .lean()
+        : [];
+    const existingReviewMap = new Map<string, any>();
+    for (const r of existingReviews) {
+      existingReviewMap.set(`${r.tripId}:${r.revieweeId}`, r);
+    }
 
     const companions: Array<{
       tripId: string;
@@ -968,11 +985,7 @@ export const getReviewableCompanions = async (
       ].filter((p) => p.id !== userId);
 
       for (const comp of allParticipants) {
-        const existing = await TravellerReview.findOne({
-          tripId: trip.id,
-          reviewerId: userId,
-          revieweeId: comp.id,
-        });
+        const existing = existingReviewMap.get(`${trip.id}:${comp.id}`);
         companions.push({
           tripId: trip.id,
           tripName: trip.name,
@@ -1000,7 +1013,9 @@ export const getTripReviewEligibility = async (
     const { tripId } = req.params;
     const userId = req.user?.id;
 
-    const trip = await Trip.findOne({ id: tripId });
+    const trip = await Trip.findOne({ id: tripId })
+      .select('id name destination endDate status leader members')
+      .lean();
     if (!trip) {
       sendError(res, 'Trip not found.', 404);
       return;
@@ -1020,37 +1035,28 @@ export const getTripReviewEligibility = async (
 
     const isUserParticipant = userId ? allParticipants.some((p) => p.id === userId) : false;
 
-    // Check review status for each companion if user is authenticated
-    const participantsStatus = await Promise.all(
-      allParticipants
-        .filter((p) => p.id !== userId)
-        .map(async (companion) => {
-          let hasReviewed = false;
-          let reviewData = null;
+    const existingReviews = userId
+      ? await TravellerReview.find({ tripId, reviewerId: userId }).select('-__v').lean()
+      : [];
+    const existingByReviewee = new Map<string, any>();
+    for (const r of existingReviews) {
+      existingByReviewee.set(r.revieweeId, r);
+    }
 
-          if (userId) {
-            const existing = await TravellerReview.findOne({
-              tripId,
-              reviewerId: userId,
-              revieweeId: companion.id,
-            });
-            if (existing) {
-              hasReviewed = true;
-              reviewData = existing;
-            }
-          }
-
-          return {
-            id: companion.id,
-            name: companion.name,
-            avatarUrl: companion.avatarUrl,
-            role: companion.role,
-            isEligible: isCompleted && isUserParticipant,
-            hasReviewed,
-            reviewData,
-          };
-        })
-    );
+    const participantsStatus = allParticipants
+      .filter((p) => p.id !== userId)
+      .map((companion) => {
+        const existing = existingByReviewee.get(companion.id) || null;
+        return {
+          id: companion.id,
+          name: companion.name,
+          avatarUrl: companion.avatarUrl,
+          role: companion.role,
+          isEligible: isCompleted && isUserParticipant,
+          hasReviewed: Boolean(existing),
+          reviewData: existing,
+        };
+      });
 
     sendSuccess(res, {
       trip: {

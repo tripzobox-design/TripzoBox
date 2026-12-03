@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Destination } from '../types';
 import { destinationsApi } from '../lib/api';
+import { safeStorage } from '../lib/storage';
 
 interface DestinationsContextType {
   destinations: Destination[];
@@ -15,6 +17,8 @@ const STORAGE_KEY = 'tripzobox_user_destinations';
 const DestinationsContext = createContext<DestinationsContextType | undefined>(undefined);
 
 export const DestinationsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { pathname } = useLocation();
+  const hasFetchedRef = useRef(false);
   const [destinations, setDestinations] = useState<Destination[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -31,15 +35,28 @@ export const DestinationsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   });
 
   useEffect(() => {
+    if (hasFetchedRef.current) return;
+    const isAuthOrAdminRoute =
+      pathname.startsWith('/admin') ||
+      pathname === '/login' ||
+      pathname === '/signup' ||
+      pathname === '/forgot-password' ||
+      pathname === '/';
+    if (isAuthOrAdminRoute) return;
+
+    hasFetchedRef.current = true;
     destinationsApi
       .getDestinations()
       .then((serverDestinations) => {
         if (Array.isArray(serverDestinations)) {
           setDestinations(serverDestinations);
+          safeStorage.setJSON(STORAGE_KEY, serverDestinations);
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        hasFetchedRef.current = false;
+      });
+  }, [pathname]);
 
   const upsertDestinationLocal = (dest: Destination) => {
     setDestinations((prev) => {

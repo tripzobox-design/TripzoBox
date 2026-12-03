@@ -358,8 +358,11 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
     setModalType(null);
   };
 
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUpdatingPassword) return;
     if (newPassword.length < 8) {
       setPasswordError('New password must be at least 8 characters long');
       return;
@@ -369,6 +372,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       return;
     }
     setPasswordError('');
+    setIsUpdatingPassword(true);
 
     try {
       await authApi.setPassword({
@@ -388,6 +392,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
       setModalType(null);
     } catch (err: any) {
       setPasswordError(err?.message || 'Failed to update password. Please check your credentials.');
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -1776,9 +1782,14 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-xs cursor-pointer"
+                  disabled={isUpdatingPassword}
+                  className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-xs cursor-pointer disabled:opacity-60"
                 >
-                  {user.hasPassword === false ? 'Create Password' : 'Update Password'}
+                  {isUpdatingPassword
+                    ? 'Saving...'
+                    : user.hasPassword === false
+                      ? 'Create Password'
+                      : 'Update Password'}
                 </button>
               </div>
             </form>

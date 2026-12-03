@@ -42,12 +42,11 @@ export const requireAuth = async (
     }
 
     const decoded: TokenPayload = verifyToken(token);
-    const user = await User.findOne({
-      $or: [
-        { id: decoded.userId },
-        { _id: decoded.userId.match(/^[0-9a-fA-F]{24}$/) ? decoded.userId : null },
-      ],
-    });
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(decoded.userId);
+    const userQuery = isObjectId
+      ? { $or: [{ id: decoded.userId }, { _id: decoded.userId }] }
+      : { id: decoded.userId };
+    const user = await User.findOne(userQuery).select('-internalNotes');
 
     if (!user) {
       sendError(res, 'User session invalid. Please log in again.', 401);
@@ -145,12 +144,11 @@ export const optionalAuth = async (
 
     if (token) {
       const decoded: TokenPayload = verifyToken(token);
-      const user = await User.findOne({
-        $or: [
-          { id: decoded.userId },
-          { _id: decoded.userId.match(/^[0-9a-fA-F]{24}$/) ? decoded.userId : null },
-        ],
-      });
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(decoded.userId);
+      const userQuery = isObjectId
+        ? { $or: [{ id: decoded.userId }, { _id: decoded.userId }] }
+        : { id: decoded.userId };
+      const user = await User.findOne(userQuery).select('-internalNotes');
       if (user && !user.isDeleted && !user.isSuspended && isTokenValidForUser(decoded, user)) {
         req.user = user;
         req.userId = user.id;

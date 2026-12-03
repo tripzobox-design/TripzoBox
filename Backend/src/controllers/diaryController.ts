@@ -14,7 +14,11 @@ export const getEntries = async (
       return;
     }
 
-    const entries = await DiaryEntry.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    const entries = await DiaryEntry.find({ userId: req.user.id })
+      .select('-__v')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(res, entries);
   } catch (error) {
     next(error);

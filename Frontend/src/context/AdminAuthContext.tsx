@@ -76,7 +76,9 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return localStorage.getItem('tripzobox_admin_token');
   });
 
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() =>
+    Boolean(localStorage.getItem('tripzobox_admin_token'))
+  );
 
   const refreshAdmin = async () => {
     const currentToken = localStorage.getItem('tripzobox_admin_token');

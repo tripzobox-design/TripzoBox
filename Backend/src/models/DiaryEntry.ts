@@ -49,6 +49,8 @@ DiaryEntrySchema.pre('save', function (next) {
   next();
 });
 
+DiaryEntrySchema.index({ userId: 1, createdAt: -1 });
+
 export const DiaryEntry: Model<IDiaryEntry> = mongoose.model<IDiaryEntry>(
   'DiaryEntry',
   DiaryEntrySchema

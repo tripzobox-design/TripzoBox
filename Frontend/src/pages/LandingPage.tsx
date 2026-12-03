@@ -18,9 +18,13 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { contentApi } from '../lib/api';
 import { HeroInteractiveShowcase } from '../components/feature/HeroInteractiveShowcase';
-import { MemberHome } from '../components/feature/MemberHome';
 import { SEO } from '../components/common/SEO';
 import { SafeImage } from '../components/common/SafeImage';
+import { useMediaQuery } from '../lib/useMediaQuery';
+
+const LazyMemberHome = React.lazy(() =>
+  import('../components/feature/MemberHome').then((m) => ({ default: m.MemberHome }))
+);
 
 const communityHighlights = [
   {
@@ -44,6 +48,7 @@ export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const { showToast } = useToast();
+  const isLgUp = useMediaQuery('(min-width: 1024px)');
   const [communitySlide, setCommunitySlide] = useState(0);
   const [cmsHero, setCmsHero] = useState<any>(null);
 
@@ -57,8 +62,9 @@ export const LandingPage: React.FC = () => {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       setCommunitySlide((previous) => (previous + 1) % communityHighlights.length);
-    }, 1500);
+    }, 2200);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -97,13 +103,16 @@ export const LandingPage: React.FC = () => {
       >
         <div className="absolute inset-0 pointer-events-none">
           <SafeImage
-            src={cmsHero?.bgImageUrl || "https://images.unsplash.com/photo-1475924156734-496f6cac6ec1?auto=format&fit=crop&w=2400&q=90"}
+            src={cmsHero?.bgImageUrl || "https://images.unsplash.com/photo-1475924156734-496f6cac6ec1?auto=format&fit=crop&w=1200&q=80"}
             alt=""
+            widthHint={1200}
+            sizes="100vw"
+            fetchPriority="high"
+            loading="eager"
+            decoding="sync"
             containerClassName="w-full h-full"
             className="w-full h-full object-cover object-center"
-            loading="eager"
             fallback={<div className="w-full h-full bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950" />}
-            {...{ fetchpriority: 'high' }}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-slate-950/20" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-slate-950/20" />
@@ -254,7 +263,11 @@ export const LandingPage: React.FC = () => {
       </div>
 
 
-      {isLoggedIn && <div className="mt-3 lg:mt-8"><MemberHome /></div>}
+      {isLoggedIn && (
+        <React.Suspense fallback={<div className="mt-3 lg:mt-8 max-w-7xl mx-auto px-4 h-40 rounded-2xl bg-white/60 animate-pulse" />}>
+          <div className="mt-3 lg:mt-8"><LazyMemberHome /></div>
+        </React.Suspense>
+      )}
 
 
 
@@ -304,17 +317,17 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="relative aspect-[4/3] rounded-2xl overflow-hidden shadow-subtle bg-emerald-950">
-            {communityHighlights.map((highlight, index) => (
-              <SafeImage
-                key={highlight.image}
-                src={highlight.image}
-                alt={index === communitySlide ? highlight.alt : ''}
-                aria-hidden={index !== communitySlide}
-                containerClassName={`absolute inset-0 w-full h-full motion-safe:transition-opacity motion-safe:duration-500 ${index === communitySlide ? 'opacity-100' : 'opacity-0'}`}
-                className="w-full h-full object-cover"
-                fallback={null}
-              />
-            ))}
+            <SafeImage
+              key={communityHighlights[communitySlide].image}
+              src={communityHighlights[communitySlide].image}
+              alt={communityHighlights[communitySlide].alt}
+              widthHint={480}
+              sizes="(max-width: 1024px) 92vw, 480px"
+              loading="lazy"
+              containerClassName="w-full h-full"
+              className="absolute inset-0 w-full h-full object-cover"
+              fallback={null}
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
             <div className="absolute bottom-5 left-5 right-5 text-white">
               <p className="text-xs font-medium text-accent">Community Highlight</p>
@@ -328,46 +341,49 @@ export const LandingPage: React.FC = () => {
 
       {/* 4. READY TO EXPLORE CTA BANNER */}
       <section className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 mt-6 lg:mt-20">
-        <div className="lg:hidden rounded-3xl border border-emerald-100 bg-white p-4 sm:p-6 shadow-subtle">
-          <div className="flex items-center gap-4 sm:gap-6">
-            <SafeImage src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=400&q=80" alt="A peaceful escape among green hills" loading="lazy" containerClassName="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl overflow-hidden" className="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl object-cover" />
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold tracking-wider uppercase text-primary"><Compass className="w-3.5 h-3.5" />A little inspiration</span>
-              <h3 className="font-heading font-bold text-lg sm:text-2xl leading-tight text-text mt-2">Make room for a new place.</h3>
-              <p className="text-xs sm:text-sm text-text-muted leading-relaxed mt-2">A quiet trail, a coastal escape, or somewhere unexpected.</p>
+        {!isLgUp ? (
+          <div className="rounded-3xl border border-emerald-100 bg-white p-4 sm:p-6 shadow-subtle">
+            <div className="flex items-center gap-4 sm:gap-6">
+              <SafeImage src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=400&q=80" alt="A peaceful escape among green hills" loading="lazy" widthHint={240} width={128} height={112} containerClassName="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl overflow-hidden" className="w-20 h-24 sm:w-32 sm:h-28 shrink-0 rounded-2xl object-cover" />
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold tracking-wider uppercase text-primary"><Compass className="w-3.5 h-3.5" />A little inspiration</span>
+                <h3 className="font-heading font-bold text-lg sm:text-2xl leading-tight text-text mt-2">Make room for a new place.</h3>
+                <p className="text-xs sm:text-sm text-text-muted leading-relaxed mt-2">A quiet trail, a coastal escape, or somewhere unexpected.</p>
+              </div>
+            </div>
+            <div className="mt-4 sm:mt-5 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3 border-t border-border/60 pt-4">
+              <span className="text-xs sm:text-sm text-text-muted">Where will curiosity take you?</span>
+              <Link to="/explore" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover shrink-0">Find my next stop <ArrowRight className="w-4 h-4" /></Link>
             </div>
           </div>
-          <div className="mt-4 sm:mt-5 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3 border-t border-border/60 pt-4">
-            <span className="text-xs sm:text-sm text-text-muted">Where will curiosity take you?</span>
-            <Link to="/explore" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover shrink-0">Find my next stop <ArrowRight className="w-4 h-4" /></Link>
+        ) : (
+          <div className="bg-gradient-to-r from-primary to-primary-dark rounded-3xl p-5 sm:p-7 lg:p-14 text-center text-white relative overflow-hidden shadow-hover">
+            <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-accent/20 rounded-full blur-2xl pointer-events-none" />
+            <h3 className="font-heading font-extrabold text-2xl sm:text-4xl text-white">
+              Ready to start your next adventure?
+            </h3>
+            <p className="mt-3 text-sm sm:text-base text-gray-100 max-w-xl mx-auto leading-relaxed">
+              Join thousands of curious travellers discovering hidden trails, sharing authentic stories, and making lasting connections.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-4">
+              <Button
+                variant="outline-white"
+                size="lg"
+                onClick={() => navigate(isLoggedIn ? '/app/trips/create' : '/signup')}
+                className="bg-white text-primary border-transparent hover:bg-gray-100 shadow-md font-semibold"
+              >
+                {isLoggedIn ? 'Host a Trip' : 'Create Free Account'}
+              </Button>
+              <Button
+                variant="outline-white"
+                size="lg"
+                onClick={() => navigate('/trips')}
+              >
+                Browse Open Trips
+              </Button>
+            </div>
           </div>
-        </div>
-        <div className="hidden lg:block bg-gradient-to-r from-primary to-primary-dark rounded-3xl p-5 sm:p-7 lg:p-14 text-center text-white relative overflow-hidden shadow-hover">
-          <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-accent/20 rounded-full blur-2xl pointer-events-none" />
-          <h3 className="font-heading font-extrabold text-2xl sm:text-4xl text-white">
-            Ready to start your next adventure?
-          </h3>
-          <p className="mt-3 text-sm sm:text-base text-gray-100 max-w-xl mx-auto leading-relaxed">
-            Join thousands of curious travellers discovering hidden trails, sharing authentic stories, and making lasting connections.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
-            <Button
-              variant="outline-white"
-              size="lg"
-              onClick={() => navigate(isLoggedIn ? '/app/trips/create' : '/signup')}
-              className="bg-white text-primary border-transparent hover:bg-gray-100 shadow-md font-semibold"
-            >
-              {isLoggedIn ? 'Host a Trip' : 'Create Free Account'}
-            </Button>
-            <Button
-              variant="outline-white"
-              size="lg"
-              onClick={() => navigate('/trips')}
-            >
-              Browse Open Trips
-            </Button>
-          </div>
-        </div>
+        )}
       </section>
     </div>
   );

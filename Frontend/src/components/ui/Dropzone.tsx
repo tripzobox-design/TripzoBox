@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { uploadMediaFile, resolveImageUrl } from '../../lib/media';
+import { uploadMediaBatch, resolveImageUrl } from '../../lib/media';
 import { SafeImage } from '../common/SafeImage';
 
 export interface DropzoneProps {
@@ -25,7 +25,7 @@ export const Dropzone: React.FC<DropzoneProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadingRemaining, setUploadingRemaining] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
   const [previews, setPreviews] = useState<string[]>(previewUrls);
   const previewsRef = useRef<string[]>(previewUrls);
 
@@ -35,29 +35,26 @@ export const Dropzone: React.FC<DropzoneProps> = ({
   }, [previewUrls]);
 
   const handleFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || isUploading) return;
     const list = Array.from(files);
     setIsUploading(true);
-    setUploadingRemaining(list.length);
+    setUploadProgress({ done: 0, total: list.length });
     try {
-      await Promise.all(
-        list.map(async (file) => {
-          try {
-            const url = await uploadMediaFile(file);
-            if (url) {
-              const base = previewsRef.current;
-              const updated = multiple ? (base.includes(url) ? base : [...base, url]) : [url];
-              previewsRef.current = updated;
-              setPreviews(updated);
-              onFilesSelected(updated);
-            }
-          } finally {
-            setUploadingRemaining((c) => Math.max(0, c - 1));
+      await uploadMediaBatch(list, {
+        concurrency: 3,
+        onProgress: (done, total, url) => {
+          setUploadProgress({ done, total });
+          if (url) {
+            const base = previewsRef.current;
+            const updated = multiple ? (base.includes(url) ? base : [...base, url]) : [url];
+            previewsRef.current = updated;
+            setPreviews(updated);
+            onFilesSelected(updated);
           }
-        })
-      );
+        },
+      });
     } finally {
-      setUploadingRemaining(0);
+      setUploadProgress({ done: 0, total: 0 });
       setIsUploading(false);
     }
   };
@@ -105,11 +102,19 @@ export const Dropzone: React.FC<DropzoneProps> = ({
         </div>
         <p className="text-sm font-semibold text-text">
           {isUploading
-            ? uploadingRemaining > 1
-              ? `Uploading photos (${uploadingRemaining} remaining)...`
+            ? uploadProgress.total > 1
+              ? `Uploading photos ${uploadProgress.done}/${uploadProgress.total} (${Math.round((uploadProgress.done / uploadProgress.total) * 100)}%)...`
               : 'Uploading photo...'
             : label}
         </p>
+        {isUploading && uploadProgress.total > 0 && (
+          <div className="w-40 h-1.5 bg-gray-200 rounded-full overflow-hidden mt-2">
+            <div
+              className="h-full bg-primary transition-all duration-200"
+              style={{ width: `${Math.max(12, Math.round((uploadProgress.done / uploadProgress.total) * 100))}%` }}
+            />
+          </div>
+        )}
         <p className="text-xs text-text-muted mt-1">{subtext}</p>
       </div>
 

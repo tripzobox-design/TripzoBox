@@ -30,13 +30,12 @@ import {
   Pencil,
   Loader2,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
 import { SafeImage } from '../components/common/SafeImage';
-import { optimizeImageForUpload, readFileAsDataUrl, uploadMediaFile } from '../lib/media';
+import { optimizeImageForUpload, readFileAsDataUrl, uploadMediaBatch, uploadMediaFile } from '../lib/media';
 import { warmBackend } from '../lib/api';
 import {
   StoryRichContent,
@@ -410,8 +409,19 @@ export const CreateStoryPage: React.FC = () => {
     let addedCount = 0;
 
     try {
-      await Promise.all(
-        files.map(async (f) => {
+      if (isLoggedIn) {
+        await uploadMediaBatch(files, {
+          concurrency: 3,
+          onProgress: (done, total, url) => {
+            setUploadingPhotoCount(Math.max(0, total - done));
+            if (url) {
+              addedCount += 1;
+              setStoryPhotos((prev) => (prev.includes(url) ? prev : [...prev, url]));
+            }
+          },
+        });
+      } else {
+        for (const f of files) {
           try {
             const url = await uploadOrReadPhoto(f);
             if (url) {
@@ -421,8 +431,8 @@ export const CreateStoryPage: React.FC = () => {
           } finally {
             setUploadingPhotoCount((c) => Math.max(0, c - 1));
           }
-        })
-      );
+        }
+      }
       if (addedCount > 0) {
         success(`${addedCount} ${addedCount === 1 ? 'photo' : 'photos'} added to story gallery!`);
       } else {
@@ -448,6 +458,7 @@ export const CreateStoryPage: React.FC = () => {
   }, [startDate, endDate, selectedEntries.length]);
 
   const handlePublishStory = () => {
+    if (isPublishing) return;
     if (!storyTitle.trim() || !destination.trim()) {
       showError('Please enter a story title and destination before publishing.');
       setStep(2);
@@ -461,35 +472,37 @@ export const CreateStoryPage: React.FC = () => {
       ? [storySummary.trim()]
       : [];
 
-    setTimeout(() => {
-      const created = publishStory({
-        title: storyTitle.trim(),
-        destination: destination.trim(),
-        dates: travelDates === 'Select dates' ? new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : travelDates,
-        summary: storySummary.trim(),
-        coverImageUrl: coverPhoto,
-        galleryImages: storyPhotos,
-        fullContent: contentParagraphs,
-        readTimeMins: Math.max(1, Math.ceil((fullStoryNarrative.trim().split(/\s+/).filter(Boolean).length || 80) / 180)),
-        visibility,
-        entries: selectedEntries,
-        days: computedTripDays,
-        placesCount: selectedEntries.length,
-        photosCount: storyPhotos.length,
-        tags: categories,
-        category: categories[0],
-      });
+    const created = publishStory({
+      title: storyTitle.trim(),
+      destination: destination.trim(),
+      dates: travelDates === 'Select dates' ? new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : travelDates,
+      summary: storySummary.trim(),
+      coverImageUrl: coverPhoto,
+      galleryImages: storyPhotos,
+      fullContent: contentParagraphs,
+      readTimeMins: Math.max(1, Math.ceil((fullStoryNarrative.trim().split(/\s+/).filter(Boolean).length || 80) / 180)),
+      visibility,
+      entries: selectedEntries,
+      days: computedTripDays,
+      placesCount: selectedEntries.length,
+      photosCount: storyPhotos.length,
+      tags: categories,
+      category: categories[0],
+    });
 
-      confetti({
-        particleCount: 90,
-        spread: 65,
-        origin: { y: 0.55 },
-      });
+    void import('canvas-confetti')
+      .then((m) =>
+        m.default({
+          particleCount: 90,
+          spread: 65,
+          origin: { y: 0.55 },
+        })
+      )
+      .catch(() => {});
 
-      success('Your travel story has been published to the community!', 'Story Published 🎉');
-      setIsPublishing(false);
-      navigate(`/stories/${created.slug}`);
-    }, 350);
+    success('Your travel story has been published to the community!', 'Story Published 🎉');
+    setIsPublishing(false);
+    navigate(`/stories/${created.slug}`);
   };
 
   const handleSaveDraft = () => {

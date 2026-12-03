@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { VaultDocument, EmergencyContact, SharedAccessRecord, SharedWithMeItem, TrustedContact } from '../types';
 import { useAuth } from './AuthContext';
 import { saveVaultFile, deleteVaultFile, validateVaultFile } from '../lib/vaultFiles';
@@ -126,11 +127,15 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     )
   );
 
-  // Sync Vault data whenever auth session or active user changes
+  const { pathname } = useLocation();
+  const loadedVaultUserRef = useRef<string>('');
+
+  // Sync Vault data lazily only when visiting Vault / Profile / Security routes (avoids 6 global API calls on Explore/Trips)
   useEffect(() => {
     let active = true;
 
     if (!isLoggedIn || !user?.id) {
+      loadedVaultUserRef.current = '';
       setDocuments([]);
       setEmergencyContacts([]);
       setTrustedContacts([]);
@@ -170,6 +175,16 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           DEFAULT_OFFLINE_ACCESS
         )
       );
+
+    const needsVaultData =
+      pathname.includes('/vault') ||
+      pathname.includes('/account-security') ||
+      pathname.includes('/profile');
+
+    if (!needsVaultData || loadedVaultUserRef.current === user.id) {
+      return;
+    }
+    loadedVaultUserRef.current = user.id;
 
     vaultApi
       .getDocuments()
@@ -229,7 +244,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       active = false;
     };
-  }, [isLoggedIn, user?.id]);
+  }, [isLoggedIn, user?.id, pathname]);
 
   useEffect(() => {
     if (!isLoggedIn || !user?.id) return;

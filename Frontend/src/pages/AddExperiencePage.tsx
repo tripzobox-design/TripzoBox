@@ -22,6 +22,7 @@ export const AddExperiencePage: React.FC = () => {
   const [text, setText] = useState('');
   const [tips, setTips] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [errors, setErrors] = useState<{ place?: string; text?: string }>({});
 
@@ -31,6 +32,7 @@ export const AddExperiencePage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     const newErrors: { place?: string; text?: string } = {};
     if (!place.trim()) newErrors.place = 'Place name is required';
@@ -41,19 +43,24 @@ export const AddExperiencePage: React.FC = () => {
       return;
     }
 
-    addEntry({
-      place: place.trim(),
-      date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      category,
-      text: text.trim(),
-      photos,
-      price: price ? parseInt(price.replace(/[^0-9]/g, ''), 10) : undefined,
-      rating,
-      tips: tips.trim() || undefined,
-    });
+    setIsSubmitting(true);
+    try {
+      addEntry({
+        place: place.trim(),
+        date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+        category,
+        text: text.trim(),
+        photos,
+        price: price ? parseInt(price.replace(/[^0-9]/g, ''), 10) : undefined,
+        rating,
+        tips: tips.trim() || undefined,
+      });
 
-    success(`Experience at ${place} saved to your private diary!`, 'Experience Recorded');
-    navigate('/app/diary');
+      success(`Experience at ${place} saved to your private diary!`, 'Experience Recorded');
+      navigate('/app/diary');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -149,9 +156,11 @@ export const AddExperiencePage: React.FC = () => {
                 variant="primary"
                 type="submit"
                 size="lg"
+                isLoading={isSubmitting}
+                disabled={isSubmitting}
                 className="w-full py-3.5 font-semibold text-sm shadow-subtle hover:shadow-hover"
               >
-                Save Experience
+                {isSubmitting ? 'Saving Experience...' : 'Save Experience'}
               </Button>
             </div>
           </div>

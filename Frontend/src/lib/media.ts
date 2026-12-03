@@ -128,7 +128,7 @@ export const optimizeImageForUpload = async (
   const {
     maxDimension = 1440,
     quality = 0.82,
-    minBytesToCompress = 140 * 1024,
+    minBytesToCompress = 80 * 1024,
   } = options;
 
   if (
@@ -236,6 +236,83 @@ export const optimizeImageForUpload = async (
   }
 };
 
+export const buildResponsiveImage = (
+  rawUrl?: string | null,
+  options: { widthHint?: number; sizes?: string } = {}
+): { src: string; srcSet?: string; sizes?: string } => {
+  const resolved = resolveImageUrl(rawUrl);
+  if (!resolved || resolved.startsWith('data:') || resolved.startsWith('blob:')) {
+    return { src: resolved };
+  }
+
+  const widthHint = options.widthHint || 800;
+
+  try {
+    const parsed = new URL(resolved, typeof window !== 'undefined' ? window.location.origin : 'https://tripzobox.com');
+    const pathLower = parsed.pathname.toLowerCase();
+
+    if (
+      pathLower.endsWith('.svg') ||
+      pathLower.endsWith('.gif') ||
+      pathLower.endsWith('.pdf') ||
+      STATIC_PUBLIC_ASSET_RE.test(pathLower.replace(/^\//, ''))
+    ) {
+      return { src: resolved };
+    }
+
+    // 1. Self-hosted TripzoBox /uploads/* assets — serve resized WebP variants on demand
+    if (pathLower.includes('/uploads/')) {
+      const makeUploadUrl = (w: number, q: number): string => {
+        const variantUrl = new URL(parsed.toString());
+        variantUrl.searchParams.set('w', String(w));
+        variantUrl.searchParams.set('q', String(q));
+        variantUrl.searchParams.set('fmt', 'webp');
+        return variantUrl.toString();
+      };
+
+      const snapped = widthHint <= 160 ? 120 : widthHint <= 300 ? 240 : widthHint <= 500 ? 400 : widthHint <= 900 ? 800 : 1200;
+      const src = makeUploadUrl(snapped, snapped >= 800 ? 80 : 78);
+      const widths = snapped <= 240 ? [120, 240] : snapped <= 800 ? [400, 800] : [400, 800, 1200];
+      const srcSet = widths.map((w) => `${makeUploadUrl(w, w >= 800 ? 80 : 76)} ${w}w`).join(', ');
+      const defaultSizes =
+        options.sizes ||
+        (snapped <= 240
+          ? '120px'
+          : '(max-width: 640px) 92vw, (max-width: 1024px) 50vw, 420px');
+
+      return { src, srcSet, sizes: defaultSizes };
+    }
+
+    // 2. Unsplash CDN — request WebP/AVIF auto-format and responsive widths instead of 2400px originals
+    if (parsed.hostname === 'images.unsplash.com') {
+      const makeUnsplashUrl = (w: number, q: number): string => {
+        const u = new URL(parsed.toString());
+        u.searchParams.set('auto', 'format');
+        u.searchParams.set('fit', u.searchParams.get('fit') || 'crop');
+        u.searchParams.set('w', String(w));
+        u.searchParams.set('q', String(q));
+        return u.toString();
+      };
+
+      const snapped = widthHint <= 160 ? 160 : widthHint <= 300 ? 320 : widthHint <= 520 ? 480 : widthHint <= 950 ? 800 : widthHint <= 1300 ? 1200 : 1600;
+      const src = makeUnsplashUrl(snapped, snapped >= 1000 ? 80 : 78);
+      const widths = snapped <= 320 ? [160, 320] : snapped <= 800 ? [400, 800] : [480, 800, 1200];
+      const srcSet = widths.map((w) => `${makeUnsplashUrl(w, w >= 1000 ? 80 : 76)} ${w}w`).join(', ');
+      const defaultSizes =
+        options.sizes ||
+        (snapped <= 240
+          ? '96px'
+          : '(max-width: 640px) 94vw, (max-width: 1024px) 50vw, 600px');
+
+      return { src, srcSet, sizes: defaultSizes };
+    }
+  } catch {
+    return { src: resolved };
+  }
+
+  return { src: resolved };
+};
+
 /**
  * Uploads an image/media file persistently to the backend (MongoDB MediaAsset + disk cache),
  * automatically compressing large photos first and falling back to a Data URL if offline.
@@ -252,7 +329,7 @@ export const uploadMediaFile = async (
       : await optimizeImageForUpload(file, { maxDimension });
 
   try {
-    const res = await api.upload<{ url?: string }>(preparedFile, scope, 18000);
+    const res = await api.upload<{ url?: string }>(preparedFile, scope, 45000);
     const uploadedUrl = res?.data?.url;
     if (uploadedUrl) {
       return resolveImageUrl(uploadedUrl) || uploadedUrl;
@@ -263,5 +340,75 @@ export const uploadMediaFile = async (
     }
   }
 
-  return readFileAsDataUrl(preparedFile);
+  // Tighten offline fallback resolution so inline Data URLs never bloat JSON payloads
+  const compactFallback =
+    scope === 'vault'
+      ? preparedFile
+      : await optimizeImageForUpload(preparedFile, {
+          maxDimension: Math.min(maxDimension, 960),
+          quality: 0.72,
+          minBytesToCompress: 60 * 1024,
+        });
+  return readFileAsDataUrl(compactFallback);
+};
+
+export const uploadMediaBatch = async (
+  files: File[],
+  options: {
+    scope?: 'upload' | 'vault';
+    concurrency?: number;
+    maxDimension?: number;
+    allowDataUrlFallback?: boolean;
+    onProgress?: (completed: number, total: number, url?: string) => void;
+  } = {}
+): Promise<string[]> => {
+  const {
+    scope = 'upload',
+    concurrency = 3,
+    maxDimension = 1440,
+    allowDataUrlFallback = true,
+    onProgress,
+  } = options;
+
+  // Deduplicate identical files before compressing or uploading
+  const seenKeys = new Set<string>();
+  const uniqueFiles: File[] = [];
+  for (const file of files) {
+    const key = `${file.name}:${file.size}:${file.lastModified}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      uniqueFiles.push(file);
+    }
+  }
+
+  const total = uniqueFiles.length;
+  if (total === 0) return [];
+
+  const results: Array<string | null> = new Array(total).fill(null);
+  let nextIndex = 0;
+  let completed = 0;
+
+  const worker = async () => {
+    while (nextIndex < total) {
+      const currentIdx = nextIndex++;
+      const file = uniqueFiles[currentIdx];
+      let url: string | undefined;
+      try {
+        url = await uploadMediaFile(file, { scope, maxDimension, allowDataUrlFallback });
+        if (url) {
+          results[currentIdx] = url;
+        }
+      } catch {
+        // Skip failed file without stalling the rest of the batch
+      } finally {
+        completed += 1;
+        onProgress?.(completed, total, url);
+      }
+    }
+  };
+
+  const workerCount = Math.min(concurrency, total);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  return Array.from(new Set(results.filter((u): u is string => Boolean(u))));
 };

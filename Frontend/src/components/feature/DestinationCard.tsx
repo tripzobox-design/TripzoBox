@@ -80,6 +80,10 @@ export const DestinationCard: React.FC<DestinationCardProps> = ({
         <SafeImage
           src={destination.imageUrl}
           alt={destination.name}
+          widthHint={400}
+          sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 380px"
+          width={400}
+          height={250}
           containerClassName="w-full h-full"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"

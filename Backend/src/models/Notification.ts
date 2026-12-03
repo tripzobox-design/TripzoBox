@@ -40,6 +40,9 @@ NotificationSchema.pre('save', function (next) {
   next();
 });
 
+NotificationSchema.index({ userId: 1, createdAt: -1 });
+NotificationSchema.index({ userId: 1, read: 1 });
+
 export const Notification: Model<INotification> = mongoose.model<INotification>(
   'Notification',
   NotificationSchema

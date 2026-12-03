@@ -8,6 +8,7 @@ import {
   verifyDocumentOtp,
   getEmergencyContacts,
   createEmergencyContact,
+  updateEmergencyContact,
   deleteEmergencyContact,
   getTrustedContacts,
   toggleTrustedContactAccess,
@@ -18,6 +19,7 @@ import {
   searchEligibleContacts,
   getVaultSettings,
   updateEmergencyConfig,
+  clearEmergencyConfig,
   updateSecuritySettings,
 } from '../controllers/vaultController.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -37,6 +39,7 @@ router.delete('/documents/:id', deleteDocument);
 // Emergency Contacts
 router.get('/emergency-contacts', getEmergencyContacts);
 router.post('/emergency-contacts', createEmergencyContact);
+router.put('/emergency-contacts/:id', updateEmergencyContact);
 router.delete('/emergency-contacts/:id', deleteEmergencyContact);
 
 // Trusted Contacts
@@ -55,6 +58,7 @@ router.get('/shared-with-me', getSharedWithMeDocuments);
 // Vault Security & Emergency Configuration
 router.get('/settings', getVaultSettings);
 router.put('/emergency-config', updateEmergencyConfig);
+router.delete('/emergency-config', clearEmergencyConfig);
 router.put('/security-settings', updateSecuritySettings);
 
 export default router;

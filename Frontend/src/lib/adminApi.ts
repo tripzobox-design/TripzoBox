@@ -13,29 +13,7 @@ import {
   UpdateAdminAuthSettingsInput,
 } from '../types/admin';
 import { User, Trip, UserReportItem } from '../types';
-
-const resolveApiBaseUrl = (): string => {
-  const envUrl = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '').trim();
-  const isBrowser = typeof window !== 'undefined';
-  const isLocalHost =
-    isBrowser &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname === '0.0.0.0');
-
-  // If in production environment or accessing from production domains (e.g. tripzobox.com)
-  if (!isLocalHost && (import.meta.env.PROD || (isBrowser && window.location.hostname.includes('tripzobox')))) {
-    // If envUrl is explicitly provided and does NOT point to localhost, use it
-    if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')) {
-      return envUrl;
-    }
-    // Production default
-    return 'https://tripzobox-api.onrender.com/api/v1';
-  }
-
-  // Local development fallback
-  return envUrl || 'http://localhost:5000/api/v1';
-};
+import { resolveApiBaseUrl } from './api';
 
 const BASE_URL = resolveApiBaseUrl();
 
@@ -68,13 +46,26 @@ async function adminRequest<T = any>(
 
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${BASE_URL}${cleanEndpoint}`;
+  const method = (options.method || 'GET').toUpperCase();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 25000) : undefined;
 
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       ...options,
       headers,
       credentials: 'include',
+      ...(controller ? { signal: controller.signal } : {}),
     });
+
+    if ((response.status === 502 || response.status === 503 || response.status === 504) && (method === 'GET' || method === 'HEAD')) {
+      await new Promise((r) => window.setTimeout(r, 1200));
+      response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
+    }
 
     const json = await response.json().catch(() => null);
 
@@ -86,7 +77,12 @@ async function adminRequest<T = any>(
     return json;
   } catch (err: any) {
     if (err instanceof AdminApiError) throw err;
+    if (err?.name === 'AbortError') {
+      throw new AdminApiError('Admin request timed out due to a slow connection.', 408);
+    }
     throw new AdminApiError(err.message || 'Unable to connect to TripzoBox API Server', 503);
+  } finally {
+    if (timeoutId !== undefined) window.clearTimeout(timeoutId);
   }
 }
 

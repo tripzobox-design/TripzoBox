@@ -14,7 +14,7 @@ import {
 import { Trip } from '../../types';
 import { useTrips } from '../../context/TripsContext';
 import { useToast } from '../../context/ToastContext';
-import { uploadMediaFile, resolveImageUrl } from '../../lib/media';
+import { uploadMediaBatch, resolveImageUrl } from '../../lib/media';
 import { sanitizeItinerary, ItineraryDayInput } from '../../lib/itinerary';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -141,11 +141,10 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
 
     setIsUploading(true);
     try {
-      const uploaded: string[] = [];
-      for (const file of imageFiles) {
-        const url = await uploadMediaFile(file, { allowDataUrlFallback: false });
-        if (url) uploaded.push(url);
-      }
+      const uploaded = await uploadMediaBatch(imageFiles, {
+        concurrency: 3,
+        allowDataUrlFallback: false,
+      });
 
       if (uploaded.length > 0) {
         setPhotos((prev) => Array.from(new Set([...uploaded, ...prev])));
@@ -155,6 +154,8 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
           `${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} uploaded persistently.`,
           'Photos Added'
         );
+      } else {
+        toastError('Failed to upload image. Please try again.');
       }
     } catch (err: any) {
       toastError(err?.message || 'Failed to upload image. Please try again.');

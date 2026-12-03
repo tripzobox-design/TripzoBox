@@ -250,6 +250,10 @@ export const StoryDetailPage: React.FC = () => {
           <SafeImage
             src={story.coverImageUrl}
             alt={story.title}
+            loading="eager"
+            fetchPriority="high"
+            widthHint={1200}
+            sizes="(max-width: 768px) 100vw, 1200px"
             containerClassName="w-full h-full"
             className="w-full h-full object-cover"
             fallback={

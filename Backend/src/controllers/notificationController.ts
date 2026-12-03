@@ -14,10 +14,14 @@ export const getNotifications = async (
       return;
     }
 
-    const notifications = await Notification.find({ userId: req.user.id }).sort({
-      createdAt: -1,
-    });
-    const unreadCount = notifications.filter((n) => !n.read).length;
+    const [notifications, unreadCount] = await Promise.all([
+      Notification.find({ userId: req.user.id })
+        .select('-__v')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
+      Notification.countDocuments({ userId: req.user.id, read: false }),
+    ]);
 
     sendSuccess(res, { notifications, unreadCount });
   } catch (error) {
