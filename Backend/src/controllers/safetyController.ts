@@ -1512,15 +1512,12 @@ export const shareTripWithEmergencyContact = async (
       if (emailDelivery.sent && smsDelivery.sent) {
         message = 'Emergency contact saved and itinerary sent via email & SMS!';
       } else if (emailDelivery.sent) {
-        message =
-          cleanPhone && !smsDelivery.sent
-            ? 'Emergency contact saved & email dispatched! (SMS gateway is not active for alert messages; email was sent.)'
-            : 'Emergency contact saved and trip itinerary emailed!';
+        message = 'Emergency contact saved and trip itinerary emailed!';
       } else if (smsDelivery.sent) {
         message = 'Emergency contact saved and trip safety SMS dispatched!';
       } else {
         message =
-          'Emergency contact saved to your profile, though live SMS delivery is unavailable right now. Add an emergency email to receive instant itinerary alerts.';
+          'Emergency contact saved to your profile. Add an emergency email to also receive itinerary alerts by email.';
       }
     }
 

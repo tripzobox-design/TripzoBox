@@ -267,44 +267,41 @@ export const EmergencyAssistanceModal: React.FC<EmergencyAssistanceModalProps> =
                   </div>
 
                   {/* Delivery breakdown badges */}
-                  <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
-                    {dispatchResult?.delivery?.email?.attempted && (
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium border ${dispatchResult.delivery.email.sent
-                          ? 'bg-white border-emerald-200 text-emerald-800'
-                          : 'bg-red-50 border-red-200 text-red-700'
-                          }`}
-                      >
-                        <Mail className="w-3 h-3" />
-                        {dispatchResult.delivery.email.sent
-                          ? dispatchResult.delivery.email.simulated
-                            ? 'Email Prepared (Dev)'
-                            : 'Email Sent'
-                          : 'Email Failed'}
-                      </span>
-                    )}
-                    {dispatchResult?.delivery?.sms?.attempted && (
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium border ${dispatchResult.delivery.sms.sent
-                          ? 'bg-white border-emerald-200 text-emerald-800'
-                          : 'bg-amber-50 border-amber-200 text-amber-800'
-                          }`}
-                      >
-                        <MessageSquare className="w-3 h-3" />
-                        {dispatchResult.delivery.sms.sent
-                          ? dispatchResult.delivery.sms.simulated
+                  {(dispatchResult?.delivery?.email?.attempted ||
+                    (dispatchResult?.delivery?.sms?.attempted && dispatchResult.delivery.sms.sent) ||
+                    dispatchResult?.locationUrl) && (
+                    <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                      {dispatchResult?.delivery?.email?.attempted && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium border ${dispatchResult.delivery.email.sent
+                            ? 'bg-white border-emerald-200 text-emerald-800'
+                            : 'bg-red-50 border-red-200 text-red-700'
+                            }`}
+                        >
+                          <Mail className="w-3 h-3" />
+                          {dispatchResult.delivery.email.sent
+                            ? dispatchResult.delivery.email.simulated
+                              ? 'Email Prepared (Dev)'
+                              : 'Email Sent'
+                            : 'Email Failed'}
+                        </span>
+                      )}
+                      {dispatchResult?.delivery?.sms?.attempted && dispatchResult.delivery.sms.sent && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium border bg-white border-emerald-200 text-emerald-800">
+                          <MessageSquare className="w-3 h-3" />
+                          {dispatchResult.delivery.sms.simulated
                             ? 'SMS Logged (Dev)'
-                            : 'SMS Dispatched'
-                          : 'Phone Saved (SMS Gateway Inactive)'}
-                      </span>
-                    )}
-                    {dispatchResult?.locationUrl && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium bg-white border border-emerald-200 text-emerald-800">
-                        <MapPin className="w-3 h-3" />
-                        Location Pin Attached
-                      </span>
-                    )}
-                  </div>
+                            : 'SMS Dispatched'}
+                        </span>
+                      )}
+                      {dispatchResult?.locationUrl && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-medium bg-white border border-emerald-200 text-emerald-800">
+                          <MapPin className="w-3 h-3" />
+                          Location Pin Attached
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
