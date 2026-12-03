@@ -255,3 +255,64 @@ export const getSmsProviderStatus = async () => {
     isConfigured: provider.isConfigured && provider.name !== 'LocalDevConsole',
   };
 };
+
+/**
+ * Dispatches an Emergency Itinerary SMS alert using active Fast2SMS credentials (or dev simulation).
+ */
+export const sendEmergencyAlertSms = async (
+  phone: string,
+  message: string
+): Promise<{
+  success: boolean;
+  isSimulated: boolean;
+  status: 'DELIVERED' | 'SIMULATED' | 'SKIPPED_NO_PROVIDER' | 'FAILED';
+  messageId?: string;
+  error?: string;
+  provider?: string;
+}> => {
+  const cleanDigits = (phone || '').replace(/\D/g, '');
+  if (cleanDigits.length < 7) {
+    return {
+      success: false,
+      isSimulated: false,
+      status: 'FAILED',
+      error: 'Invalid phone number',
+    };
+  }
+
+  const settings = await getAuthSettings();
+  const configuredApiKey =
+    decryptSecret(settings.smsOtp?.apiKey || '') || (process.env.FAST2SMS_API_KEY || '').trim();
+  const provider = getActiveSmsProvider(configuredApiKey);
+  const hasRealProvider = provider.isConfigured && provider.name !== 'LocalDevConsole';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+
+  if (isProd && !hasRealProvider) {
+    return {
+      success: false,
+      isSimulated: false,
+      status: 'SKIPPED_NO_PROVIDER',
+      provider: provider.name,
+      error: 'Live SMS gateway credentials are not configured.',
+    };
+  }
+
+  const result = await provider.sendSms(phone, message);
+  if (result.success) {
+    return {
+      success: true,
+      isSimulated: !hasRealProvider,
+      status: hasRealProvider ? 'DELIVERED' : 'SIMULATED',
+      messageId: result.messageId,
+      provider: provider.name,
+    };
+  }
+
+  return {
+    success: false,
+    isSimulated: false,
+    status: 'FAILED',
+    provider: provider.name,
+    error: result.error || 'SMS delivery failed',
+  };
+};

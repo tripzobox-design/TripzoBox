@@ -863,7 +863,7 @@ export const TravelVaultPage: React.FC = () => {
         {currentView === 'dashboard' && (
           <div className="space-y-6">
             {/* Panoramic Green Hero Banner */}
-            <div className="relative rounded-3xl bg-[#0B543F] p-6 sm:p-8 text-white shadow-xs overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="relative rounded-2xl sm:rounded-3xl bg-[#0B543F] p-4 sm:p-8 text-white shadow-xs overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
               {/* Background Scenic Landscape */}
               <div
                 className="absolute inset-0 bg-cover bg-right opacity-30 mix-blend-overlay"
@@ -874,36 +874,36 @@ export const TravelVaultPage: React.FC = () => {
               <div className="absolute inset-0 bg-gradient-to-r from-[#0B543F] via-[#0B543F]/90 to-transparent" />
 
               {/* Left Banner Content */}
-              <div className="relative z-10 flex items-center gap-4">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
+              <div className="relative z-10 flex items-center gap-3.5 sm:gap-4">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center text-white shrink-0">
                   <Shield className="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2]" />
                 </div>
-                <div>
-                  <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+                <div className="min-w-0">
+                  <h1 className="font-heading font-extrabold text-xl sm:text-3xl text-white tracking-tight">
                     Travel Vault
                   </h1>
-                  <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-md">
+                  <p className="text-xs sm:text-sm text-emerald-100 mt-0.5 sm:mt-1 max-w-md">
                     Your essential travel documents, securely stored and always within reach.
                   </p>
                 </div>
               </div>
 
               {/* Right Action Buttons in Banner */}
-              <div className="relative z-10 flex items-center gap-3">
+              <div className="relative z-10 flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setView('add-category')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold transition-all shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4 shrink-0" />
                   <span>Add Document</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('emergency-view')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-800 text-white text-xs font-semibold border border-white/20 transition-all cursor-pointer"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-800 text-white text-xs font-semibold border border-white/20 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <LifeBuoy className="w-4 h-4" />
+                  <LifeBuoy className="w-4 h-4 shrink-0" />
                   <span>Emergency View</span>
                 </button>
               </div>
@@ -966,8 +966,11 @@ export const TravelVaultPage: React.FC = () => {
                   <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform">
                     <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-100/70 text-emerald-800">
-                    {sharedAccessRecords.length} Shared{sharedWithMe.length > 0 ? ` · ${sharedWithMe.length} Received` : ''}
+                  <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-100/70 text-emerald-800 whitespace-nowrap shrink-0">
+                    {sharedAccessRecords.length} Shared
+                    {sharedWithMe.length > 0 && (
+                      <span className="hidden sm:inline"> · {sharedWithMe.length} Received</span>
+                    )}
                   </span>
                 </div>
                 <div>
@@ -1006,8 +1009,8 @@ export const TravelVaultPage: React.FC = () => {
 
             {/* Recent Secured Documents Section */}
             <div className="bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h3 className="font-heading font-bold text-base text-gray-900">
                     Secured Travel Documents
                   </h3>
@@ -1018,7 +1021,7 @@ export const TravelVaultPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setView('documents')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>View All ({documents.length})</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1346,7 +1349,7 @@ export const TravelVaultPage: React.FC = () => {
 
                     {/* Field 4: Validity / Expiry Date with Lifetime support */}
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                         <label className="block text-xs font-medium text-gray-700">
                           {activeSchema.expiryLabel}
                         </label>
@@ -2448,7 +2451,7 @@ export const TravelVaultPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setDevicesModalOpen(true)}
-                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       <span>View Devices</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -2467,7 +2470,7 @@ export const TravelVaultPage: React.FC = () => {
                     </div>
                     <Link
                       to="/app/account-security"
-                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 shrink-0 whitespace-nowrap"
                     >
                       <span>Manage</span>
                       <ChevronRight className="w-3.5 h-3.5" />

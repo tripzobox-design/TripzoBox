@@ -88,10 +88,10 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
       </div>
 
       {/* Middle: Verified Badge & Upload Date */}
-      <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 shrink-0 pl-15 sm:pl-0">
+      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-6 shrink-0 w-full sm:w-auto pl-0">
         {/* Status Badge */}
         {isVerified ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70 shrink-0">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
             <span>Verified</span>
           </span>
@@ -99,7 +99,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
           <button
             type="button"
             onClick={() => onVerify?.(document)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition-colors shadow-2xs cursor-pointer shrink-0"
             title="Click to verify with OTP via registered email or mobile"
           >
             <AlertCircle className="w-3.5 h-3.5 text-amber-600 stroke-[2.5]" />
@@ -113,12 +113,12 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
         </span>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 ml-auto sm:ml-0">
           {/* View Icon Button */}
           <button
             type="button"
             onClick={() => onView(document)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
             title="View document"
             aria-label="View document"
           >
@@ -129,7 +129,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
           <button
             type="button"
             onClick={() => onEdit?.(document)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
             title="Edit details"
             aria-label="Edit details"
           >
@@ -141,7 +141,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
             <button
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
+              className="p-2 sm:p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
               aria-label="More actions"
             >
               <MoreVertical className="w-4 h-4" />

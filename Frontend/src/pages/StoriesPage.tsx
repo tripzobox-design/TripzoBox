@@ -479,14 +479,14 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
         />
 
         {/* Soft Multi-stop Gradient Overlay for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-45% to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F4FAF7] via-[#F4FAF7]/95 via-65% sm:via-45% to-[#F4FAF7]/65 sm:to-transparent" />
 
-        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="relative max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-12 lg:py-16">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
             {/* Left Content Area */}
             <div className="max-w-2xl text-left z-10">
               {/* Tab Switcher: My Trip Diary vs Travel Stories */}
-              <div className="flex flex-wrap items-center gap-2 mb-3">
+              <div className="flex flex-wrap items-center gap-2 mb-2.5 sm:mb-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -523,20 +523,20 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                 </button>
               </div>
 
-              <p className="text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1.5">
+              <p className="text-[11px] sm:text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1 sm:mb-1.5">
                 {activeTab === 'entries' ? 'PRIVATE JOURNEY LOG' : 'REAL PEOPLE. REAL JOURNEYS.'}
               </p>
-              <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
+              <h1 className="font-heading font-extrabold text-2xl sm:text-4xl lg:text-5xl text-gray-900 tracking-tight">
                 {activeTab === 'entries' ? 'My Travel Diary' : 'Travel Stories'}
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed max-w-lg">
+              <p className="text-xs sm:text-sm text-gray-600 mt-1.5 sm:mt-2 leading-relaxed max-w-lg">
                 {activeTab === 'entries'
                   ? 'Record your journey, collect memories, and publish highlights into inspiring stories.'
                   : 'Discover honest stories, hidden gems and practical tips from travellers around the world.'}
               </p>
 
               {/* Embedded Search Input */}
-              <div className="mt-5 sm:mt-6 flex items-center gap-3 rounded-full border border-gray-200/90 bg-white px-4 py-3 shadow-xs max-w-xl">
+              <div className="mt-4 sm:mt-6 flex items-center gap-2.5 sm:gap-3 rounded-full border border-gray-200/90 bg-white px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-xs max-w-xl">
                 <Search className="w-4 h-4 text-emerald-700 shrink-0" />
                 <input
                   type="text"
@@ -925,7 +925,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5">
                     {visibleStories.map((story) => (
                       <StoryCard key={story.id} story={story} />
                     ))}

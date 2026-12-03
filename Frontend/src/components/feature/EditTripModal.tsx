@@ -20,6 +20,11 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { SafeImage } from '../common/SafeImage';
 import { DeleteTripModal } from './DeleteTripModal';
+import {
+  TripRulesEditor,
+  DEFAULT_TRIP_RULES,
+  normalizeTripRules,
+} from './TripRulesEditor';
 
 export interface EditTripModalProps {
   isOpen: boolean;
@@ -66,6 +71,9 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
   const [roomType, setRoomType] = useState<'public' | 'private'>(trip.roomType || 'public');
   const [description, setDescription] = useState(trip.description || '');
   const [preferences, setPreferences] = useState<string[]>(trip.preferences || []);
+  const [rules, setRules] = useState<string[]>(
+    Array.isArray(trip.rules) && trip.rules.length > 0 ? trip.rules : DEFAULT_TRIP_RULES
+  );
   const [itineraryDays, setItineraryDays] = useState<ItineraryDayInput[]>(
     Array.isArray(trip.itinerary) && trip.itinerary.length > 0
       ? trip.itinerary.map((d, idx) => ({ day: idx + 1, title: d.title || '', desc: d.desc || '' }))
@@ -91,6 +99,9 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
     setRoomType(trip.roomType || 'public');
     setDescription(trip.description || '');
     setPreferences(Array.isArray(trip.preferences) ? trip.preferences : []);
+    setRules(
+      Array.isArray(trip.rules) && trip.rules.length > 0 ? trip.rules : DEFAULT_TRIP_RULES
+    );
     setItineraryDays(
       Array.isArray(trip.itinerary) && trip.itinerary.length > 0
         ? trip.itinerary.map((d, idx) => ({
@@ -189,6 +200,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       : [...photos];
 
     const cleanedItinerary = sanitizeItinerary(itineraryDays);
+    const cleanedRules = normalizeTripRules(rules);
 
     const updates: Partial<Trip> = {
       name: name.trim(),
@@ -204,6 +216,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
       description: description.trim() || trip.description,
       preferences,
       highlights: preferences,
+      rules: cleanedRules,
       coverImageUrl: activeCover,
       galleryImages: orderedGallery,
       itinerary: cleanedItinerary,
@@ -280,7 +293,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               value={customPhotoUrl}
               onChange={(e) => setCustomPhotoUrl(e.target.value)}
               placeholder="Or paste an image URL..."
-              className="flex-1 text-xs font-medium bg-white border border-border rounded-xl px-3 py-2 outline-none focus:border-primary"
+              className="flex-1 min-w-0 text-xs font-medium bg-white border border-border rounded-xl px-3 py-2 outline-none focus:border-primary"
             />
             <Button
               type="button"
@@ -337,7 +350,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(url)}
-                        className="p-1 rounded-lg text-text-muted hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-text-muted hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                         aria-label="Remove photo"
                         title="Remove photo"
                       >
@@ -417,7 +430,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
             <div>
               <label className="block text-[11px] font-bold text-text uppercase tracking-wider mb-1">
                 Days
@@ -623,6 +636,19 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* Trip Rules Editor */}
+        <div className="p-4 rounded-2xl bg-light-bg/60 border border-border space-y-2.5">
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-text">
+              Trip Rules ({normalizeTripRules(rules).length})
+            </h4>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              Customize group expectations shown on your trip page.
+            </p>
+          </div>
+          <TripRulesEditor rules={rules} onChange={setRules} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border">

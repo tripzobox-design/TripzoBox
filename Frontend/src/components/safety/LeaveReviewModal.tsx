@@ -84,22 +84,24 @@ export const LeaveReviewModal: React.FC<LeaveReviewModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100 bg-gray-50/70">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-2 p-4 sm:p-5 border-b border-gray-100 bg-gray-50/70">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
               <Star className="w-5 h-5 fill-primary-600" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-gray-900">Rate & Review Traveller</h3>
-              <p className="text-xs text-gray-500">
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900 truncate">Rate & Review Traveller</h3>
+              <p className="text-xs text-gray-500 truncate">
                 {revieweeName ? `Reviewing ${revieweeName}` : 'Post-Trip Feedback'}
                 {tripTitle ? ` • ${tripTitle}` : ''}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+            aria-label="Close modal"
+            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -144,7 +146,7 @@ export const LeaveReviewModal: React.FC<LeaveReviewModalProps> = ({
                             setHoveredCategory(cat.key);
                             setHoveredStar(star);
                           }}
-                          className="p-1 hover:scale-110 transition-transform focus:outline-none"
+                          className="p-1.5 sm:p-1 hover:scale-110 transition-transform focus:outline-none"
                           aria-label={`${star} stars for ${cat.label}`}
                         >
                           <Star

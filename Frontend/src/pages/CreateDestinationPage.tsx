@@ -464,7 +464,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                     <label className="block text-xs font-bold text-text uppercase tracking-wider mb-1.5">
                       Best Time to Visit
                     </label>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5">
                       <div>
                         <span className="block text-[11px] text-gray-500 font-medium mb-1">From Date</span>
                         <input
@@ -534,13 +534,14 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                         }
                       }}
                       placeholder="e.g. Secret Cave, Sunset Cliff, Bamboo Rafting"
-                      className="flex-1 text-sm font-medium border border-border rounded-xl px-4 py-2 outline-none focus:border-primary"
+                      className="flex-1 min-w-0 text-sm font-medium border border-border rounded-xl px-3.5 sm:px-4 py-2 outline-none focus:border-primary"
                     />
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
                       onClick={handleAddAttraction}
+                      className="shrink-0"
                     >
                       Add Tag
                     </Button>
@@ -652,8 +653,8 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
               </div>
             </div>
 
-            {/* Bottom Form Post / Publish Operations Bar (always accessible at the end of the form) */}
-            <div className="bg-white rounded-2xl border border-emerald-200 p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {/* Bottom Form Post / Publish Operations Bar (desktop column convenience; mobile publishes after Photos) */}
+            <div className="hidden lg:flex bg-white rounded-2xl border border-emerald-200 p-5 sm:p-6 shadow-card flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="font-heading font-bold text-base text-text">
                   Ready to Post Your {category === 'Hidden Spots' || isHiddenSpot ? 'Hidden Place' : 'Location'}?
@@ -750,7 +751,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                     value={coverPhoto}
                     onChange={(e) => setCoverPhoto(e.target.value)}
                     placeholder="Paste image URL..."
-                    className="flex-1 text-xs font-medium border border-border rounded-xl px-3 py-2 outline-none focus:border-primary"
+                    className="flex-1 min-w-0 text-xs font-medium border border-border rounded-xl px-3 py-2 outline-none focus:border-primary"
                   />
                   <label className="cursor-pointer px-3 py-2 rounded-xl bg-light-bg hover:bg-gray-200 text-text border border-border font-medium text-xs flex items-center gap-1 shrink-0 transition-colors">
                     <Upload className="w-3.5 h-3.5 text-primary" />
@@ -813,7 +814,7 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                     value={newGalleryUrl}
                     onChange={(e) => setNewGalleryUrl(e.target.value)}
                     placeholder="Extra photo URL..."
-                    className="flex-1 text-xs font-medium border border-border rounded-xl px-3 py-1.5 outline-none focus:border-primary"
+                    className="flex-1 min-w-0 text-xs font-medium border border-border rounded-xl px-3 py-1.5 outline-none focus:border-primary"
                   />
                   <Button
                     type="button"
@@ -843,8 +844,9 @@ export const CreateDestinationPage: React.FC<{ embedded?: boolean; onCreated?: (
                         <button
                           type="button"
                           onClick={() => handleRemoveGalleryPhoto(idx)}
-                          className="absolute top-1 right-1 p-1 rounded-full bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-700 shadow-md"
+                          className="absolute top-1 right-1 p-1.5 rounded-full bg-red-600 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity hover:bg-red-700 shadow-md"
                           title="Remove Photo"
+                          aria-label="Remove Photo"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

@@ -19,10 +19,10 @@ export const DiaryEntryCard: React.FC<DiaryEntryCardProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 sm:p-5 bg-white rounded-2xl border border-border shadow-subtle hover:shadow-card hover:border-primary/40 transition-all duration-200 gap-4 text-left">
-      <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0 flex-1">
+    <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 sm:p-5 bg-white rounded-2xl border border-border shadow-subtle hover:shadow-card hover:border-primary/40 transition-all duration-200 gap-3 sm:gap-4 text-left">
+      <div className="flex items-start sm:items-center gap-3 sm:gap-5 min-w-0 flex-1 w-full">
         {/* Landscape Thumbnail (Matching Reference Screen 8) */}
-        <div className="w-28 h-20 sm:w-36 sm:h-24 rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
+        <div className="w-20 h-16 sm:w-36 sm:h-24 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-gray-100 border border-border shadow-xs">
           {entry.photos.length > 0 ? (
             <SafeImage
               src={entry.photos[0]}
@@ -91,7 +91,7 @@ export const DiaryEntryCard: React.FC<DiaryEntryCardProps> = ({
           <button
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="p-1.5 rounded-lg text-text-subtle hover:text-text hover:bg-light-bg transition-colors"
+            className="p-2 rounded-lg text-text-subtle hover:text-text hover:bg-light-bg transition-colors"
             aria-label="Options"
           >
             <MoreVertical className="w-4 h-4" />

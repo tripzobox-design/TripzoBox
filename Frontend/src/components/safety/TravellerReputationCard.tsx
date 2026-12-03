@@ -61,7 +61,7 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
       {/* Main Score & Breakdown Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
         {/* Overall Score Box */}
-        <div className="rounded-2xl bg-gradient-to-br from-emerald-50/80 via-accent/20 to-light-bg p-5 border border-emerald-200/80 flex items-center gap-5">
+        <div className="rounded-2xl bg-gradient-to-br from-emerald-50/80 via-accent/20 to-light-bg p-3.5 sm:p-5 border border-emerald-200/80 flex items-center gap-3 sm:gap-5">
           <div className="text-center shrink-0">
             <div className="text-3xl sm:text-4xl font-extrabold font-heading text-emerald-950">
               {avgRating > 0 ? avgRating.toFixed(1) : 'New'}
@@ -188,9 +188,9 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
         {reviews.length > 0 ? (
           <div className="divide-y divide-gray-100 border border-gray-100 rounded-2xl overflow-hidden bg-gray-50/30">
             {reviews.map((rev) => (
-              <div key={rev.id} className="p-4 bg-white space-y-2 hover:bg-gray-50/50 transition-colors">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
+              <div key={rev.id} className="p-3.5 sm:p-4 bg-white space-y-2 hover:bg-gray-50/50 transition-colors">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <Avatar
                       src={
                         rev.reviewerAvatar ||
@@ -200,11 +200,11 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
                       size="sm"
                       className="w-8 h-8 border border-gray-200 shrink-0"
                     />
-                    <div>
-                      <span className="font-bold text-xs text-gray-900 block leading-tight">
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-gray-900 block leading-tight truncate">
                         {rev.reviewerName}
                       </span>
-                      <span className="text-[10px] text-gray-400 block">
+                      <span className="text-[10px] text-gray-400 block truncate">
                         Trip: {rev.tripName} •{' '}
                         {new Date(rev.createdAt).toLocaleDateString('en-GB', {
                           month: 'short',
@@ -214,7 +214,7 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 text-amber-500">
+                  <div className="flex items-center gap-1 text-amber-500 shrink-0">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                     <span className="text-xs font-bold text-gray-800">
                       {rev.ratings.overall.toFixed(1)}
@@ -223,8 +223,9 @@ export const TravellerReputationCard: React.FC<TravellerReputationCardProps> = (
                       <button
                         type="button"
                         onClick={() => onReportReview(rev.id)}
-                        className="ml-2 p-1 text-gray-300 hover:text-red-600 transition-colors cursor-pointer"
+                        className="ml-1 p-1.5 text-gray-300 hover:text-red-600 transition-colors cursor-pointer"
                         title="Report inappropriate review"
+                        aria-label="Report inappropriate review"
                       >
                         <Flag className="w-3.5 h-3.5" />
                       </button>

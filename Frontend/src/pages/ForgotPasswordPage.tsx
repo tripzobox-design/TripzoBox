@@ -942,8 +942,8 @@ export const ForgotPasswordPage: React.FC = () => {
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-gray-900 tracking-tight">
                 Create new password
               </h2>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1.5 mb-6 max-w-sm mx-auto leading-relaxed">
-                Choose a strong new password for your TripzoBox account{email ? ` (${email})` : ''}.
+              <p className="text-xs sm:text-sm text-gray-500 mt-1.5 mb-6 max-w-sm mx-auto leading-relaxed break-words">
+                Choose a strong new password for your TripzoBox account{email ? <span className="break-all">{` (${email})`}</span> : ''}.
               </p>
 
               <form onSubmit={handleResetPasswordSubmit} className="space-y-4 text-left max-w-sm mx-auto">

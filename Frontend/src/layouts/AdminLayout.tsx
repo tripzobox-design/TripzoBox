@@ -35,6 +35,7 @@ import {
   Sparkles,
   ChevronDown,
   Star,
+  X,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { AdminGlobalSearchModal } from '../components/admin/AdminGlobalSearchModal';
@@ -195,7 +196,7 @@ export const AdminLayout: React.FC = () => {
         {/* SIDEBAR */}
         <aside
           className={`fixed lg:sticky top-0 h-screen z-40 flex flex-col bg-slate-900 text-slate-200 border-r border-slate-800 transition-all duration-300 ease-in-out shrink-0 select-none ${
-            isCollapsed ? 'w-20' : 'w-64'
+            isCollapsed ? 'w-64 lg:w-20' : 'w-64'
           } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         >
           {/* Sidebar Header */}
@@ -209,7 +210,7 @@ export const AdminLayout: React.FC = () => {
                 <Logo variant="icon" size="sm" />
               </div>
 
-              {!isCollapsed && (
+              {(!isCollapsed || mobileOpen) && (
                 <div className="min-w-0 text-left flex flex-col justify-center">
                   <div className="flex items-center gap-1.5 leading-none">
                     <span className="font-heading font-extrabold text-base tracking-tight text-white group-hover:text-emerald-400 transition-colors">
@@ -225,6 +226,16 @@ export const AdminLayout: React.FC = () => {
                 </div>
               )}
             </Link>
+
+            {/* Mobile Drawer Close */}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              className="lg:hidden flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+              aria-label="Close navigation menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
 
             {/* Desktop Collapse Toggle */}
             <button
@@ -250,7 +261,7 @@ export const AdminLayout: React.FC = () => {
 
               return (
                 <div key={group.title} className="space-y-1">
-                  {!isCollapsed && (
+                  {(!isCollapsed || mobileOpen) && (
                     <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/80 mb-2">
                       {group.title}
                     </p>
@@ -275,19 +286,17 @@ export const AdminLayout: React.FC = () => {
                       <Link
                         key={item.path}
                         to={item.path}
-                        title={isCollapsed ? item.label : undefined}
+                        title={isCollapsed && !mobileOpen ? item.label : undefined}
                         className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all group relative ${
                           isActive
                             ? 'bg-emerald-600 text-white shadow-sm font-semibold'
                             : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                        } ${isCollapsed ? 'justify-center px-0' : ''}`}
+                        } ${isCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
                       >
                         <Icon className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-105 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'}`} />
-                        {!isCollapsed && (
-                          <span className="truncate flex-1">{item.label}</span>
-                        )}
-                        {item.badge && !isCollapsed && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                        <span className={`truncate flex-1 ${isCollapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
+                        {item.badge && (
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 ${isCollapsed ? 'lg:hidden' : ''}`}>
                             {item.badge}
                           </span>
                         )}
@@ -326,11 +335,12 @@ export const AdminLayout: React.FC = () => {
           {/* Top Navigation Bar */}
           <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between shadow-subtle">
             {/* Left Header items */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 mr-2">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+                aria-label="Open admin navigation"
+                className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -339,7 +349,7 @@ export const AdminLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="flex items-center gap-2.5 px-3 sm:px-4 py-2 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-500 text-xs sm:text-sm font-medium border border-slate-200/60 transition group w-44 sm:w-72"
+                className="flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-4 py-2 rounded-xl bg-slate-100/80 hover:bg-slate-100 text-slate-500 text-xs sm:text-sm font-medium border border-slate-200/60 transition group flex-1 min-w-0 max-w-xs sm:max-w-none sm:w-72"
               >
                 <Search className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition" />
                 <span className="truncate">Search platform...</span>

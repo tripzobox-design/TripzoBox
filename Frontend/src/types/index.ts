@@ -32,6 +32,7 @@ export interface User {
   emergencyContact?: {
     name?: string;
     phone?: string;
+    email?: string;
     relationship?: string;
   };
   reputation?: {

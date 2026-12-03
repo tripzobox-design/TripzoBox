@@ -161,18 +161,19 @@ export const DocumentOtpModal: React.FC<DocumentOtpModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl border border-gray-100 text-left relative max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-7 shadow-2xl border border-gray-100 text-left relative max-h-[90dvh] overflow-y-auto overscroll-contain">
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
+          aria-label="Close OTP dialog"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 pr-10">
           <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100 shadow-2xs">
             <ShieldCheck className="w-5 h-5 text-emerald-600" />
           </div>
@@ -307,10 +308,10 @@ export const DocumentOtpModal: React.FC<DocumentOtpModalProps> = ({
         ) : (
           /* Step 2: Enter OTP Form */
           <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200/80 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-gray-600">
+            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-gray-600 min-w-0 flex-1">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
+                <span className="min-w-0 break-all">
                   Code sent to <b className="text-gray-900">{maskedIdentifier || (channel === 'phone' ? user?.phone : user?.email)}</b>
                 </span>
               </div>
@@ -318,7 +319,7 @@ export const DocumentOtpModal: React.FC<DocumentOtpModalProps> = ({
                 type="button"
                 onClick={() => handleSendOtp(channel)}
                 disabled={cooldown > 0 || loading}
-                className="text-xs font-semibold text-primary hover:underline disabled:text-gray-400 disabled:no-underline cursor-pointer flex items-center gap-1"
+                className="text-xs font-semibold text-primary hover:underline disabled:text-gray-400 disabled:no-underline cursor-pointer flex items-center gap-1 shrink-0"
               >
                 <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
                 {cooldown > 0 ? `${cooldown}s` : 'Resend'}

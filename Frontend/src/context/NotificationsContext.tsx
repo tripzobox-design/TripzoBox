@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { NotificationItem } from '../types';
 import { useAuth } from './AuthContext';
 import { useTrips } from './TripsContext';
@@ -10,9 +10,23 @@ interface NotificationsState {
   unreadCount: number;
   markRead: (id: string) => void;
   markAllRead: () => void;
+  refreshNotifications: () => Promise<void>;
 }
 const Context = createContext<NotificationsState | undefined>(undefined);
 const storageKey = 'tripzobox_notification_reads';
+
+const formatNotificationTimestamp = (createdAt?: string, fallback?: string): string => {
+  if (!createdAt) return fallback || 'Just now';
+  const parsed = new Date(createdAt);
+  if (isNaN(parsed.getTime())) return fallback || 'Just now';
+  const diffMs = Date.now() - parsed.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
 
 export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoggedIn } = useAuth();
@@ -28,27 +42,55 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   });
 
+  const refreshNotifications = useCallback(async () => {
+    if (!isLoggedIn) {
+      setServerNotifications([]);
+      return;
+    }
+    try {
+      const data = await notificationsApi.getNotifications();
+      if (data?.notifications && Array.isArray(data.notifications)) {
+        const formatted = data.notifications.map((n: any) => ({
+          ...n,
+          timestamp: formatNotificationTimestamp(n.createdAt, n.timestamp),
+        }));
+        setServerNotifications(formatted);
+      }
+    } catch {
+      // Keep current notifications on transient network errors
+    }
+  }, [isLoggedIn]);
+
   useEffect(() => {
-    let active = true;
     if (!isLoggedIn) {
       setServerNotifications([]);
       return;
     }
 
     setServerNotifications([]);
-    notificationsApi
-      .getNotifications()
-      .then((data) => {
-        if (active && data?.notifications && Array.isArray(data.notifications)) {
-          setServerNotifications(data.notifications);
-        }
-      })
-      .catch(() => {});
+    void refreshNotifications();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications();
+      }
+    }, 8000);
+
+    const handleWake = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications();
+      }
+    };
+
+    window.addEventListener('focus', handleWake);
+    document.addEventListener('visibilitychange', handleWake);
 
     return () => {
-      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleWake);
+      document.removeEventListener('visibilitychange', handleWake);
     };
-  }, [isLoggedIn, user.id]);
+  }, [isLoggedIn, user.id, refreshNotifications]);
 
   useEffect(() => {
     safeStorage.setJSON(storageKey, readByUser);
@@ -94,7 +136,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
   const notifications = isLoggedIn
-    ? [...requests, ...joins, ...serverNotifications].map((item) => ({
+    ? [...serverNotifications, ...requests, ...joins].map((item) => ({
         ...item,
         read: item.read || readIds.has(item.id),
       }))
@@ -102,6 +144,9 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const markRead = (id: string) => {
     if (!user?.id) return;
+    setServerNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
     setReadByUser((previous) => ({
       ...previous,
       [user.id]: [...new Set([...(Array.isArray(previous[user.id]) ? previous[user.id] : []), id])],
@@ -111,6 +156,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const markAllRead = () => {
     if (!user?.id) return;
+    setServerNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
     setReadByUser((previous) => ({
       ...previous,
       [user.id]: [
@@ -130,6 +176,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         unreadCount: notifications.filter((item) => !item.read).length,
         markRead,
         markAllRead,
+        refreshNotifications,
       }}
     >
       {children}

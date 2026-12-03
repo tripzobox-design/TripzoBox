@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Sparkles, MapPin, Camera } from 'lucide-react';
 import { useDiary } from '../context/DiaryContext';
 import { useToast } from '../context/ToastContext';
+import { warmBackend } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Input, Textarea, Select } from '../components/ui/Input';
 import { StarRating } from '../components/ui/StarRating';
@@ -23,6 +24,10 @@ export const AddExperiencePage: React.FC = () => {
   const [photos, setPhotos] = useState<string[]>([]);
 
   const [errors, setErrors] = useState<{ place?: string; text?: string }>({});
+
+  useEffect(() => {
+    warmBackend();
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,20 +76,18 @@ export const AddExperiencePage: React.FC = () => {
       </div>
 
       {/* 2. FORM PANEL (2 Columns: Dropzone Left / Fields Right matching Reference Screen 9) */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-border p-6 sm:p-8 shadow-card">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-8 shadow-card">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8 items-start">
           {/* Left Column: Media Dropzone */}
           <div className="h-full flex flex-col">
-            <div className="border-2 border-dashed border-accent hover:border-primary/80 rounded-3xl min-h-[340px] flex-1 flex flex-col items-center justify-center p-8 text-center bg-light-bg/40 transition-all">
-              <Dropzone
-                label="Add photos or videos"
-                subtext="Drag and drop or click to upload"
-                onFilesSelected={setPhotos}
-                previewUrls={photos}
-                className="w-full"
-              />
-            </div>
-            <p className="text-[11px] text-text-subtle mt-3 text-center">
+            <Dropzone
+              label="Add photos or videos"
+              subtext="Drag and drop or click to upload"
+              onFilesSelected={setPhotos}
+              previewUrls={photos}
+              className="w-full"
+            />
+            <p className="text-[11px] text-text-subtle mt-2.5 text-center">
               *Images are previewed locally in your session.
             </p>
           </div>

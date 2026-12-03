@@ -17,6 +17,12 @@ export interface IUser extends Document {
   bio: string;
   birthDate?: string;
   travelStyle?: string;
+  emergencyContact?: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    relationship?: string;
+  };
   securityQuestion?: string;
   securityAnswer?: string;
   recoveryCodes?: Array<string | { codeHash: string; used?: boolean; usedAt?: Date }>;
@@ -201,6 +207,12 @@ const UserSchema = new Schema<IUser>(
     travelPace: { type: String, default: 'Balanced' },
     preferredGroupSize: { type: String, default: '4-8 travellers' },
     dreamDestination: { type: String, default: 'Ladakh' },
+    emergencyContact: {
+      name: { type: String, trim: true, default: '' },
+      phone: { type: String, trim: true, default: '' },
+      email: { type: String, lowercase: true, trim: true, default: '' },
+      relationship: { type: String, trim: true, default: '' },
+    },
     stats: {
       trips: { type: Number, default: 0 },
       stories: { type: Number, default: 0 },

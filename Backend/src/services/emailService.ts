@@ -698,3 +698,105 @@ export const sendTripAcceptedEmail = async (
     emailType: 'Trip acceptance confirmation',
   });
 };
+
+export interface EmergencyTripShareEmailParams {
+  to: string;
+  travellerName: string;
+  travellerPhone?: string;
+  travellerEmail?: string;
+  emergencyPhone?: string;
+  tripName: string;
+  tripId: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  leaderName?: string;
+  leaderPhone?: string;
+  location?: { lat: number; lng: number } | null;
+  shareLocationConsent?: boolean;
+}
+
+/**
+ * Sends a structured Trip Itinerary & Safety Assistance alert email to the user's designated emergency contact.
+ */
+export const sendEmergencyTripShareEmail = async (
+  params: EmergencyTripShareEmailParams
+): Promise<EmailResult> => {
+  const cleanEmail = params.to.toLowerCase().trim();
+  const safeTraveller = escapeHtml(params.travellerName || 'A TripzoBox Traveller');
+  const safeTrip = escapeHtml(params.tripName || 'Upcoming Trip');
+  const safeDest = escapeHtml(params.destination || 'Destination');
+  const safeDates = escapeHtml(
+    [params.startDate, params.endDate].filter(Boolean).join(' – ') || 'Schedule not specified'
+  );
+  const safeLeader = params.leaderName ? escapeHtml(params.leaderName) : '';
+  const safeLeaderPhone = params.leaderPhone ? escapeHtml(params.leaderPhone) : '';
+  const safeTravellerPhone = params.travellerPhone ? escapeHtml(params.travellerPhone) : '';
+  const safeTravellerEmail = params.travellerEmail ? escapeHtml(params.travellerEmail) : '';
+  const safeEmergencyPhone = params.emergencyPhone ? escapeHtml(params.emergencyPhone) : '';
+  const tripUrl = `${config.frontendUrl}/trips/${encodeURIComponent(params.tripId)}`;
+
+  const hasCoords =
+    params.location &&
+    Number.isFinite(params.location.lat) &&
+    Number.isFinite(params.location.lng);
+  const mapsUrl = hasCoords
+    ? `https://www.google.com/maps?q=${encodeURIComponent(`${params.location!.lat},${params.location!.lng}`)}`
+    : '';
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; border: 1px solid #fecaca; border-radius: 20px; background-color: #ffffff;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; border-bottom: 1px solid #fee2e2; padding-bottom: 16px;">
+        <div>
+          <h1 style="color: #064e3b; font-size: 24px; font-weight: 800; margin: 0;">TripzoBox Safety</h1>
+          <p style="color: #dc2626; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin: 4px 0 0 0;">Emergency &amp; Trip Itinerary Dispatch</p>
+        </div>
+      </div>
+
+      <p style="color: #1f2937; font-size: 15px; line-height: 1.6; margin: 0 0 18px 0;">
+        <strong>${safeTraveller}</strong> has designated you as their trusted emergency contact and shared their current TripzoBox trip details with you.
+      </p>
+
+      <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px;">
+        <p style="margin: 0 0 10px 0; font-size: 13px; font-weight: 700; color: #065f46; text-transform: uppercase; letter-spacing: 0.4px;">Trip Details</p>
+        <p style="margin: 0 0 6px 0; font-size: 14px; color: #111827;"><strong>Trip:</strong> ${safeTrip}</p>
+        <p style="margin: 0 0 6px 0; font-size: 14px; color: #374151;"><strong>Destination:</strong> ${safeDest}</p>
+        <p style="margin: 0 0 6px 0; font-size: 14px; color: #374151;"><strong>Dates:</strong> ${safeDates}</p>
+        ${safeLeader ? `<p style="margin: 0 0 6px 0; font-size: 14px; color: #374151;"><strong>Trip Leader:</strong> ${safeLeader}${safeLeaderPhone ? ` (${safeLeaderPhone})` : ''}</p>` : ''}
+        ${safeTravellerPhone || safeTravellerEmail ? `<p style="margin: 8px 0 0 0; font-size: 13px; color: #4b5563;"><strong>Traveller Contact:</strong> ${[safeTravellerPhone, safeTravellerEmail].filter(Boolean).join(' · ')}</p>` : ''}
+        ${safeEmergencyPhone ? `<p style="margin: 4px 0 0 0; font-size: 13px; color: #4b5563;"><strong>Registered Emergency Phone:</strong> ${safeEmergencyPhone}</p>` : ''}
+      </div>
+
+      ${
+        hasCoords
+          ? `<div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 14px; padding: 16px 20px; margin-bottom: 18px;">
+              <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: 700; color: #065f46;">Device Location Attached</p>
+              <p style="margin: 0 0 12px 0; font-size: 13px; color: #047857;">Coordinates: ${params.location!.lat.toFixed(5)}, ${params.location!.lng.toFixed(5)}</p>
+              <a href="${mapsUrl}" style="display: inline-block; background-color: #059669; color: #ffffff; padding: 10px 20px; border-radius: 10px; font-weight: 700; font-size: 13px; text-decoration: none;">Open Live Location in Maps</a>
+            </div>`
+          : params.shareLocationConsent
+          ? `<div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 14px; padding: 12px 16px; margin-bottom: 18px;">
+              <p style="margin: 0; font-size: 12px; color: #92400e;">Traveller enabled location sharing, though device GPS coordinates were unavailable at the time of dispatch.</p>
+            </div>`
+          : ''
+      }
+
+      <div style="margin: 22px 0; text-align: center;">
+        <a href="${tripUrl}" style="display: inline-block; background-color: #0f9058; color: #ffffff; padding: 12px 28px; border-radius: 12px; font-weight: 700; text-decoration: none; font-size: 14px;">View Trip Details on TripzoBox</a>
+      </div>
+
+      <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; margin-top: 20px;">
+        <p style="margin: 0 0 4px 0; font-size: 12px; font-weight: 700; color: #991b1b;">Official Indian Emergency Helplines</p>
+        <p style="margin: 0; font-size: 12px; color: #b91c1c;">112 (All-in-One) · 100 (Police) · 108 (Ambulance) · 1091 / 181 (Women Helpline)</p>
+      </div>
+    </div>
+  `;
+
+  return dispatchTransactionalEmail({
+    to: cleanEmail,
+    name: 'Trusted Emergency Contact',
+    subject: `🛡️ Emergency & Trip Itinerary Shared by ${params.travellerName}: ${params.tripName}`,
+    html,
+    emailType: 'Emergency itinerary dispatch',
+  });
+};

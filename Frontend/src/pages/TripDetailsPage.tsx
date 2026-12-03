@@ -39,6 +39,7 @@ import {
   Loader2,
   Pencil,
   Trash2,
+  MessageSquare,
 } from 'lucide-react';
 import { useTrips } from '../context/TripsContext';
 import { useAuth } from '../context/AuthContext';
@@ -54,10 +55,15 @@ import { VerificationBadges } from '../components/safety/VerificationBadges';
 import { ReportModal } from '../components/safety/ReportModal';
 import { SubmitReviewModal } from '../components/feature/SubmitReviewModal';
 import { EmergencyAssistanceModal } from '../components/safety/EmergencyAssistanceModal';
-import { safetyApi, reviewsApi, tripsApi } from '../lib/api';
+import { safetyApi, reviewsApi, tripsApi, messagesApi } from '../lib/api';
 import { EcommerceImageGallery } from '../components/common/EcommerceImageGallery';
 import { EditTripModal } from '../components/feature/EditTripModal';
 import { DeleteTripModal } from '../components/feature/DeleteTripModal';
+import {
+  TripRulesEditor,
+  DEFAULT_TRIP_RULES,
+  normalizeTripRules,
+} from '../components/feature/TripRulesEditor';
 import { sanitizeItinerary } from '../lib/itinerary';
 
 export const TripDetailsPage: React.FC = () => {
@@ -100,7 +106,7 @@ export const TripDetailsPage: React.FC = () => {
             setRemoteTrip(data);
           }
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => {
           setIsLoadingTrip(false);
         });
@@ -108,6 +114,12 @@ export const TripDetailsPage: React.FC = () => {
   }, [tripId, codeParam, contextTrip]);
 
   const isLeader = Boolean(user?.id && trip?.leader?.id && trip.leader.id === user.id);
+  const canAccessGroupChat = Boolean(
+    isLoggedIn &&
+    user?.id &&
+    (trip?.leader?.id === user.id ||
+      (Array.isArray(trip?.members) && trip.members.some((m) => m?.id === user.id)))
+  );
   const editParam = new URLSearchParams(location.search).get('edit') === '1';
   const [isEditTripOpen, setIsEditTripOpen] = useState(false);
   const [isDeleteTripOpen, setIsDeleteTripOpen] = useState(false);
@@ -144,7 +156,10 @@ export const TripDetailsPage: React.FC = () => {
   const [selectedTraveller, setSelectedTraveller] = useState<User | null>(null);
   const [showRoomTypeConfirm, setShowRoomTypeConfirm] = useState(false);
   const [chatInput, setChatInput] = useState('');
-  const [localMessages, setLocalMessages] = useState(trip?.chatMessages || []);
+  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [isLoadingChat, setIsLoadingChat] = useState(false);
+  const [isSendingChat, setIsSendingChat] = useState(false);
+  const chatScrollRef = React.useRef<HTMLDivElement>(null);
   const [realPendingRequests, setRealPendingRequests] = useState<any[]>([]);
   const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
@@ -245,6 +260,43 @@ export const TripDetailsPage: React.FC = () => {
     }
   };
 
+  // Trip Rules Modal & Edit State
+  const activeTripRules =
+    Array.isArray(trip?.rules) && trip.rules.length > 0 ? trip.rules : DEFAULT_TRIP_RULES;
+  const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
+  const [isEditingRulesMode, setIsEditingRulesMode] = useState(false);
+  const [editingRules, setEditingRules] = useState<string[]>([]);
+  const [isSavingRules, setIsSavingRules] = useState(false);
+
+  const handleOpenRulesModal = (startInEdit = false) => {
+    setEditingRules([...activeTripRules]);
+    setIsEditingRulesMode(Boolean(startInEdit && isLeader));
+    setIsRulesModalOpen(true);
+  };
+
+  const handleSaveRules = async () => {
+    if (!trip) return;
+    const cleaned = normalizeTripRules(editingRules);
+    if (cleaned.length === 0) {
+      info('Please keep at least one trip rule.');
+      return;
+    }
+
+    setIsSavingRules(true);
+    try {
+      await updateTripDetails(trip.id, { rules: cleaned });
+      await refreshTrips();
+      setRemoteTrip((prev) => (prev ? { ...prev, rules: cleaned } : prev));
+      success('Trip rules updated successfully!', 'Trip Rules Saved');
+      setIsEditingRulesMode(false);
+      setIsRulesModalOpen(false);
+    } catch {
+      info('Could not save trip rules. Please try again.');
+    } finally {
+      setIsSavingRules(false);
+    }
+  };
+
   // Trust & Safety Modals
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<{ type: 'user' | 'trip' | 'message'; id: string; name: string }>({
@@ -292,6 +344,64 @@ export const TripDetailsPage: React.FC = () => {
   React.useEffect(() => {
     fetchEligibility();
   }, [fetchEligibility]);
+
+  const fetchChatMessages = React.useCallback(
+    async (silent = false) => {
+      if (!trip?.id || !canAccessGroupChat) {
+        setChatMessages([]);
+        return;
+      }
+      if (!silent) setIsLoadingChat(true);
+      try {
+        const list = await messagesApi.getMessages(trip.id);
+        if (Array.isArray(list)) {
+          setChatMessages(list);
+        }
+      } catch {
+        // Ignore transient polling failures
+      } finally {
+        if (!silent) setIsLoadingChat(false);
+      }
+    },
+    [trip?.id, canAccessGroupChat]
+  );
+
+  useEffect(() => {
+    if (!trip?.id || !canAccessGroupChat) {
+      setChatMessages([]);
+      return;
+    }
+
+    void fetchChatMessages(false);
+
+    if (activeTab !== 'chat') return;
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchChatMessages(true);
+      }
+    }, 5000);
+
+    const handleFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchChatMessages(true);
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+    };
+  }, [trip?.id, canAccessGroupChat, activeTab, fetchChatMessages]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' && chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [activeTab, chatMessages.length]);
 
   const handleOpenReport = (type: 'user' | 'trip' | 'message', id: string, name: string) => {
     setSelectedTraveller(null);
@@ -374,23 +484,60 @@ export const TripDetailsPage: React.FC = () => {
     success('Trip link copied to clipboard!', 'Ready to Share');
   };
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const formatChatTime = (createdAt?: string, fallback?: string) => {
+    if (!createdAt) return fallback || 'Just now';
+    const d = new Date(createdAt);
+    if (isNaN(d.getTime())) return fallback || 'Just now';
+    const diffMins = Math.floor((Date.now() - d.getTime()) / 60000);
+    if (diffMins < 1) return 'Just now';
+    return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
       navigate('/login', { state: { from: location } });
       return;
     }
-    if (!chatInput.trim()) return;
+    if (!trip?.id || !canAccessGroupChat) {
+      error('Join this trip to send messages to the group chat.');
+      return;
+    }
+    const textToSend = chatInput.trim();
+    if (!textToSend || isSendingChat) return;
 
-    const newMessage = {
-      id: Date.now().toString(),
-      sender: user,
-      text: chatInput.trim(),
-      time: 'Just now',
+    const tempId = `temp_${Date.now()}`;
+    const optimisticMsg = {
+      id: tempId,
+      tripId: trip.id,
+      sender: {
+        id: user.id,
+        name: user.name,
+        avatarUrl: user.avatarUrl || '',
+      },
+      text: textToSend,
+      timestamp: 'Just now',
+      createdAt: new Date().toISOString(),
     };
 
-    setLocalMessages([...localMessages, newMessage]);
+    setChatMessages((prev) => [...prev, optimisticMsg]);
     setChatInput('');
+    setIsSendingChat(true);
+
+    try {
+      const savedMsg = await messagesApi.sendMessage(trip.id, textToSend);
+      if (savedMsg && savedMsg.id) {
+        setChatMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? savedMsg : m))
+        );
+      }
+    } catch (err: any) {
+      setChatMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setChatInput(textToSend);
+      error(err?.response?.data?.message || err?.message || 'Failed to send message. Please try again.');
+    } finally {
+      setIsSendingChat(false);
+    }
   };
 
   const isTripCompleted =
@@ -1079,13 +1226,13 @@ export const TripDetailsPage: React.FC = () => {
                   {(eligibilityData?.participants && eligibilityData.participants.length > 0
                     ? eligibilityData.participants
                     : [
-                        ...(trip?.leader && user?.id && trip.leader.id !== user.id
-                          ? [{ id: trip.leader.id, name: trip.leader.name || 'Trip Leader', avatarUrl: trip.leader.avatarUrl || '', role: 'leader', hasReviewed: false }]
-                          : []),
-                        ...(trip?.members || [])
-                          .filter((m) => m && user?.id && m.id !== user.id)
-                          .map((m) => ({ id: m.id, name: m.name || 'Traveler', avatarUrl: m.avatarUrl || '', role: 'member', hasReviewed: false })),
-                      ]
+                      ...(trip?.leader && user?.id && trip.leader.id !== user.id
+                        ? [{ id: trip.leader.id, name: trip.leader.name || 'Trip Leader', avatarUrl: trip.leader.avatarUrl || '', role: 'leader', hasReviewed: false }]
+                        : []),
+                      ...(trip?.members || [])
+                        .filter((m) => m && user?.id && m.id !== user.id)
+                        .map((m) => ({ id: m.id, name: m.name || 'Traveler', avatarUrl: m.avatarUrl || '', role: 'member', hasReviewed: false })),
+                    ]
                   ).map((comp: any) => {
                     const hasSubmitted = comp.hasReviewed;
                     return (
@@ -1099,11 +1246,10 @@ export const TripDetailsPage: React.FC = () => {
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <h5 className="font-bold text-sm text-gray-900 truncate">{comp.name}</h5>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                  comp.role === 'leader'
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${comp.role === 'leader'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-gray-100 text-gray-600'
-                                }`}>
+                                  }`}>
                                   {comp.role === 'leader' ? 'Trip Leader' : 'Traveller'}
                                 </span>
                               </div>
@@ -1113,11 +1259,10 @@ export const TripDetailsPage: React.FC = () => {
 
                           {/* Status Badge */}
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-                              hasSubmitted
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${hasSubmitted
                                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border border-amber-200'
-                            }`}
+                              }`}
                           >
                             {hasSubmitted ? (
                               <>
@@ -1169,47 +1314,109 @@ export const TripDetailsPage: React.FC = () => {
             {/* TAB: CHAT */}
             {activeTab === 'chat' && (
               <div className="pt-3 sm:pt-4 lg:pt-6 space-y-4">
-                <div className="bg-light-bg rounded-xl p-4 border border-border h-64 overflow-y-auto space-y-3 flex flex-col">
-                  {localMessages.map((msg) => {
-                    const isCurrentUser = Boolean(user?.id && msg?.sender?.id && msg.sender.id === user.id);
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col max-w-[80%] ${
-                          isCurrentUser ? 'self-end items-end' : 'self-start items-start'
-                        }`}
+                {!canAccessGroupChat ? (
+                  <div className="bg-light-bg rounded-xl p-6 border border-border text-center space-y-3">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-primary flex items-center justify-center mx-auto">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <h4 className="font-heading font-bold text-sm sm:text-base text-text">
+                      Trip Group Chat
+                    </h4>
+                    <p className="text-xs sm:text-sm text-text-muted max-w-md mx-auto">
+                      {!isLoggedIn
+                        ? 'Sign in and join this trip to coordinate and chat with group members.'
+                        : 'Only confirmed members and the trip leader can view and send messages in this group.'}
+                    </p>
+                    {!isLoggedIn && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => navigate('/login', { state: { from: location } })}
                       >
-                        <div className="flex items-center gap-1.5 text-[11px] text-text-muted mb-0.5">
-                          <span className="font-semibold text-text">{msg?.sender?.name || 'Traveler'}</span>
-                          <span>· {msg.time || 'Just now'}</span>
+                        Sign In to Chat
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      ref={chatScrollRef}
+                      className="bg-light-bg rounded-xl p-4 border border-border h-64 sm:h-72 overflow-y-auto space-y-3 flex flex-col"
+                    >
+                      {isLoadingChat && chatMessages.length === 0 ? (
+                        <div className="m-auto text-center text-xs text-text-muted flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                          <span>Loading group conversation...</span>
                         </div>
-                        <div
-                          className={`p-3 rounded-2xl text-xs sm:text-sm ${
-                            isCurrentUser
-                              ? 'bg-primary text-white rounded-tr-none'
-                              : 'bg-white text-text border border-border rounded-tl-none'
-                          }`}
-                        >
-                          {msg.text}
+                      ) : chatMessages.length === 0 ? (
+                        <div className="m-auto text-center space-y-1.5 px-4">
+                          <MessageSquare className="w-6 h-6 text-primary/70 mx-auto" />
+                          <p className="text-xs sm:text-sm font-medium text-text">
+                            No messages yet
+                          </p>
+                          <p className="text-xs text-text-muted">
+                            Say hello to everyone on {trip.name}. Messages notify all trip members.
+                          </p>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      ) : (
+                        chatMessages.map((msg) => {
+                          const isCurrentUser = Boolean(user?.id && msg?.sender?.id && msg.sender.id === user.id);
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`flex items-end gap-2 max-w-[85%] ${isCurrentUser ? 'self-end flex-row-reverse' : 'self-start'
+                                }`}
+                            >
+                              <Avatar
+                                src={msg?.sender?.avatarUrl}
+                                name={msg?.sender?.name || 'Traveller'}
+                                size="xs"
+                              />
+                              <div className={`flex flex-col min-w-0 ${isCurrentUser ? 'items-end' : 'items-start'}`}>
+                                <div className="flex items-center gap-1.5 text-[11px] text-text-muted mb-0.5">
+                                  <span className="font-semibold text-text truncate max-w-[140px]">
+                                    {msg?.sender?.name || 'Traveller'}
+                                  </span>
+                                  <span>· {formatChatTime(msg.createdAt, msg.time || msg.timestamp)}</span>
+                                </div>
+                                <div
+                                  className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed break-words [overflow-wrap:anywhere] ${isCurrentUser
+                                      ? 'bg-primary text-white rounded-br-none'
+                                      : 'bg-white text-text border border-border rounded-bl-none'
+                                    }`}
+                                >
+                                  {msg.text}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
 
-                {/* Chat Input */}
-                <form onSubmit={handleSendMessage} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="Write a message to the group..."
-                    className="flex-1 bg-white text-sm rounded-xl border border-border px-4 py-2.5 outline-none focus:border-primary"
-                  />
-                  <Button type="submit" variant="primary" size="sm" icon={<Send className="w-4 h-4" />}>
-                    Send
-                  </Button>
-                </form>
+                    {/* Chat Input */}
+                    <form onSubmit={handleSendMessage} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder="Write a message to the group..."
+                        aria-label="Write a message to the group"
+                        className="min-w-0 flex-1 bg-white text-sm rounded-xl border border-border px-3.5 sm:px-4 py-2.5 outline-none focus:border-primary"
+                      />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={isSendingChat || !chatInput.trim()}
+                        icon={<Send className="w-4 h-4" />}
+                      >
+                        {isSendingChat ? 'Sending...' : 'Send'}
+                      </Button>
+                    </form>
+                  </>
+                )}
               </div>
             )}
 
@@ -1360,30 +1567,42 @@ export const TripDetailsPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Trip Rules (Matching Screen 4) */}
+          {/* Trip Rules (Dynamic, View All Modal & Leader Editable) */}
           <div className="bg-white rounded-2xl border border-border p-5 shadow-xs text-left">
-            <h4 className="font-heading font-bold text-sm sm:text-base text-text mb-3">
-              Trip Rules
-            </h4>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h4 className="font-heading font-bold text-sm sm:text-base text-text">
+                Trip Rules
+                <span className="ml-1.5 text-xs font-semibold text-text-muted">
+                  ({activeTripRules.length})
+                </span>
+              </h4>
+              {isLeader && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenRulesModal(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-primary bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
+              )}
+            </div>
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs text-text-muted">
-                <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>Be respectful</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-text-muted">
-                <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>No alcohol</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-text-muted">
-                <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>Keep the group active</span>
-              </div>
+              {activeTripRules.slice(0, 3).map((rule, idx) => (
+                <div key={`${rule}-${idx}`} className="flex items-start gap-2 text-xs text-text-muted">
+                  <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                  <span className="break-words">{rule}</span>
+                </div>
+              ))}
             </div>
             <button
               type="button"
+              onClick={() => handleOpenRulesModal(false)}
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary mt-3 hover:underline cursor-pointer"
             >
-              <span>View All</span>
+              <span>
+                {activeTripRules.length > 3 ? `View All (${activeTripRules.length})` : 'View All'}
+              </span>
               <span>&gt;</span>
             </button>
           </div>
@@ -1555,11 +1774,10 @@ export const TripDetailsPage: React.FC = () => {
         <div className="space-y-4 text-left pt-1">
           <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-gray-50 border border-gray-100">
             <div
-              className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                trip.roomType === 'private'
+              className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${trip.roomType === 'private'
                   ? 'bg-emerald-100 text-emerald-700'
                   : 'bg-amber-100 text-amber-700'
-              }`}
+                }`}
             >
               {trip.roomType === 'private' ? (
                 <Globe className="w-6 h-6" />
@@ -1591,9 +1809,8 @@ export const TripDetailsPage: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-gray-400">New status:</span>
               <span
-                className={`font-semibold ${
-                  trip.roomType === 'private' ? 'text-emerald-700' : 'text-amber-700'
-                }`}
+                className={`font-semibold ${trip.roomType === 'private' ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
               >
                 {trip.roomType === 'private' ? '🌐 Public Space' : '🔒 Private Room'}
               </span>
@@ -1612,11 +1829,10 @@ export const TripDetailsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleConfirmRoomTypeChange}
-              className={`px-5 py-2.5 rounded-xl text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer ${
-                trip.roomType === 'private'
+              className={`px-5 py-2.5 rounded-xl text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer ${trip.roomType === 'private'
                   ? 'bg-primary hover:bg-primary-hover'
                   : 'bg-amber-600 hover:bg-amber-700'
-              }`}
+                }`}
             >
               {trip.roomType === 'private' ? 'Yes, Make Public' : 'Yes, Make Private'}
             </button>
@@ -1761,6 +1977,104 @@ export const TripDetailsPage: React.FC = () => {
                 )}
               </button>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Trip Rules View & Leader Edit Modal */}
+      {isRulesModalOpen && (
+        <Modal
+          isOpen={isRulesModalOpen}
+          onClose={() => {
+            setIsRulesModalOpen(false);
+            setIsEditingRulesMode(false);
+          }}
+          title={isEditingRulesMode ? 'Edit Trip Rules' : `Trip Rules — ${trip.name}`}
+          description={
+            isEditingRulesMode
+              ? 'Update, add, or remove group expectations for everyone joining this trip.'
+              : 'Important guidelines shared by the trip leader for a safe and smooth journey.'
+          }
+        >
+          <div className="space-y-4 text-left max-h-[70vh] overflow-y-auto pr-1">
+            {isEditingRulesMode && isLeader ? (
+              <>
+                <TripRulesEditor rules={editingRules} onChange={setEditingRules} />
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                  <button
+                    type="button"
+                    disabled={isSavingRules}
+                    onClick={() => setIsEditingRulesMode(false)}
+                    className="px-4 py-2.5 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveRules}
+                    disabled={isSavingRules}
+                    className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {isSavingRules ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <span>Save Rules</span>
+                    )}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2.5">
+                  {activeTripRules.map((rule, idx) => (
+                    <div
+                      key={`${rule}-${idx}`}
+                      className="flex items-start gap-2.5 p-3 rounded-xl bg-light-bg/70 border border-border text-xs sm:text-sm text-text"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3 h-3 stroke-[2.5]" />
+                      </span>
+                      <span className="leading-relaxed break-words">{rule}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-gray-100">
+                  <Link
+                    to="/community-rules"
+                    onClick={() => setIsRulesModalOpen(false)}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Community Guidelines &rarr;
+                  </Link>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => setIsRulesModalOpen(false)}
+                      className="px-4 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    {isLeader && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRules([...activeTripRules]);
+                          setIsEditingRulesMode(true);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit Rules</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </Modal>
       )}

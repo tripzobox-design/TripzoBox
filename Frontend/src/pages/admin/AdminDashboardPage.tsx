@@ -100,14 +100,14 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Date Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center shadow-subtle">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
+          <div className="bg-white p-1 rounded-2xl border border-slate-200 flex flex-wrap sm:flex-nowrap items-center gap-0.5 shadow-subtle max-w-full">
             {(['today', '7d', '30d', 'all'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
                   range === r
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -308,26 +308,26 @@ export const AdminDashboardPage: React.FC = () => {
           {data?.recentUsers && data.recentUsers.length > 0 ? (
             <div className="divide-y divide-slate-100">
               {data.recentUsers.map((u) => (
-                <div key={u.id} className="py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+                <div key={u.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <Avatar
                       src={u.avatarUrl}
                       name={u.name || u.username || 'U'}
                       size="sm"
                       className="w-9 h-9 shrink-0"
                     />
-                    <div>
-                      <Link to={`/admin/users/${u.id}`} className="text-xs font-bold text-slate-900 hover:text-emerald-600">
+                    <div className="min-w-0 flex-1">
+                      <Link to={`/admin/users/${u.id}`} className="text-xs font-bold text-slate-900 hover:text-emerald-600 block truncate">
                         {u.name}
                       </Link>
-                      <p className="text-[11px] text-slate-400">{u.email || u.username}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{u.email || u.username}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     {u.emailVerified && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Verified</span>
                     )}
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-400 whitespace-nowrap">
                       {new Date(u.createdAt || '').toLocaleDateString()}
                     </span>
                   </div>
@@ -350,15 +350,15 @@ export const AdminDashboardPage: React.FC = () => {
           {data?.recentReports && data.recentReports.length > 0 ? (
             <div className="divide-y divide-slate-100">
               {data.recentReports.map((r) => (
-                <div key={r.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 uppercase">
+                <div key={r.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 uppercase inline-block">
                       {r.category?.replace(/_/g, ' ')}
                     </span>
                     <p className="mt-1 text-xs text-slate-700 line-clamp-1">{r.description}</p>
-                    <p className="text-[10px] text-slate-400">Reported by {r.reporterName}</p>
+                    <p className="text-[10px] text-slate-400 truncate">Reported by {r.reporterName}</p>
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <span className="text-[10px] font-semibold text-slate-400 shrink-0 whitespace-nowrap">
                     {new Date(r.createdAt || '').toLocaleDateString()}
                   </span>
                 </div>

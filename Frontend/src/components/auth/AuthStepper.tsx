@@ -51,7 +51,7 @@ export const AuthStepper: React.FC<AuthStepperProps> = ({
               >
                 {isCompleted ? <Check className="w-3 h-3 stroke-[3]" /> : step.id}
               </span>
-              <span className="whitespace-nowrap hidden min-[360px]:inline">{step.label}</span>
+              <span className={`whitespace-nowrap ${isCurrent ? 'inline' : 'hidden sm:inline'}`}>{step.label}</span>
             </button>
 
             {/* Connecting line */}

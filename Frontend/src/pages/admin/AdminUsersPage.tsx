@@ -265,8 +265,116 @@ export const AdminUsersPage: React.FC = () => {
           }}
         />
       ) : (
-        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-subtle">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-subtle">
+          {/* Mobile Compact Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {users.map((u) => (
+              <div key={u.id} className="p-3.5 space-y-2.5 text-left">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <Avatar
+                      src={u.avatarUrl}
+                      name={u.name || u.username || 'U'}
+                      size="sm"
+                      className="w-10 h-10 shrink-0 ring-1 ring-slate-200"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={`/admin/users/${u.id}`}
+                        className="text-sm font-bold text-slate-900 hover:text-emerald-700 block truncate"
+                      >
+                        {u.name}
+                      </Link>
+                      <p className="text-[11px] text-slate-400 truncate">@{u.username}</p>
+                      {(u.email || u.phone) && (
+                        <p className="text-[11px] text-slate-500 truncate">{u.email || u.phone}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    {u.isDeleted ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                        Deleted
+                      </span>
+                    ) : u.isSuspended ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+                        Suspended
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap gap-1">
+                    {u.emailVerified && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Email ✓</span>
+                    )}
+                    {u.phoneVerified && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Phone ✓</span>
+                    )}
+                    {u.identityVerificationStatus === 'VERIFIED' && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">ID ✓</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 ml-auto">
+                    <Link
+                      to={`/admin/users/${u.id}`}
+                      className="p-2 rounded-xl text-slate-600 bg-slate-50 hover:text-emerald-700 hover:bg-slate-100 transition"
+                      aria-label="Inspect Profile"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </Link>
+                    {!u.isDeleted && (
+                      <>
+                        {u.isSuspended ? (
+                          <button
+                            type="button"
+                            onClick={() => { setSelectedUser(u); setModalType('reactivate'); }}
+                            className="p-2 rounded-xl text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition"
+                            aria-label="Reactivate Account"
+                          >
+                            <UserCheck className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setSelectedUser(u); setModalType('suspend'); }}
+                            className="p-2 rounded-xl text-red-500 bg-red-50 hover:bg-red-100 transition"
+                            aria-label="Suspend Account"
+                          >
+                            <UserX className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedUser(u); setModalType('resetPassword'); }}
+                          className="p-2 rounded-xl text-slate-600 bg-slate-50 hover:text-amber-600 hover:bg-amber-50 transition"
+                          aria-label="Enforce Password Reset"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                        </button>
+                        {role === 'superadmin' && (
+                          <button
+                            type="button"
+                            onClick={() => { setSelectedUser(u); setModalType('delete'); }}
+                            className="p-2 rounded-xl text-slate-500 bg-slate-50 hover:text-red-600 hover:bg-red-50 transition"
+                            aria-label="Delete Account"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
                 <tr>

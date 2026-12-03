@@ -26,6 +26,9 @@ import {
   Info,
   BookOpen,
   X,
+  Eye,
+  Pencil,
+  Loader2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useDiary } from '../context/DiaryContext';
@@ -33,7 +36,16 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
 import { SafeImage } from '../components/common/SafeImage';
-import { readFileAsDataUrl, uploadMediaFile } from '../lib/media';
+import { optimizeImageForUpload, readFileAsDataUrl, uploadMediaFile } from '../lib/media';
+import { warmBackend } from '../lib/api';
+import {
+  StoryRichContent,
+  applyInlineFormat,
+  applyLinePrefix,
+  insertMarkdownBlock,
+  insertMarkdownLink,
+  sanitizeStoryHref,
+} from '../components/feature/StoryRichContent';
 
 type StoryStep = 1 | 2 | 3 | 4;
 
@@ -69,6 +81,8 @@ export const CreateStoryPage: React.FC = () => {
 
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const storyTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const pendingSelectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
   const [step, setStep] = useState<StoryStep>(1);
 
@@ -223,6 +237,123 @@ export const CreateStoryPage: React.FC = () => {
   const [fullStoryNarrative, setFullStoryNarrative] = useState('');
 
   const [storyPhotos, setStoryPhotos] = useState<string[]>([]);
+  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write');
+  const [activeToolbarPanel, setActiveToolbarPanel] = useState<'none' | 'link' | 'table'>('none');
+  const [linkLabel, setLinkLabel] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+
+  const getTextareaSelection = () => {
+    const el = storyTextareaRef.current;
+    if (el) {
+      return {
+        start: el.selectionStart ?? fullStoryNarrative.length,
+        end: el.selectionEnd ?? fullStoryNarrative.length,
+      };
+    }
+    return {
+      start: fullStoryNarrative.length,
+      end: fullStoryNarrative.length,
+    };
+  };
+
+  const applyTextareaEdit = (res: { value: string; selectionStart: number; selectionEnd: number }) => {
+    setFullStoryNarrative(res.value);
+    setEditorMode('write');
+    requestAnimationFrame(() => {
+      const el = storyTextareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(res.selectionStart, res.selectionEnd);
+      }
+    });
+  };
+
+  const handleInlineFormat = (marker: '**' | '*', placeholder: string) => {
+    setActiveToolbarPanel('none');
+    const { start, end } = getTextareaSelection();
+    applyTextareaEdit(applyInlineFormat(fullStoryNarrative, start, end, marker, placeholder));
+  };
+
+  const handleLineFormat = (kind: 'bullet' | 'ordered' | 'quote') => {
+    setActiveToolbarPanel('none');
+    const { start, end } = getTextareaSelection();
+    applyTextareaEdit(applyLinePrefix(fullStoryNarrative, start, end, kind));
+  };
+
+  const handleToggleLinkPanel = () => {
+    if (activeToolbarPanel === 'link') {
+      setActiveToolbarPanel('none');
+      return;
+    }
+    const { start, end } = getTextareaSelection();
+    pendingSelectionRef.current = { start, end };
+    const selected = fullStoryNarrative.slice(start, end).trim();
+    setLinkLabel(selected);
+    setLinkUrl('');
+    setEditorMode('write');
+    setActiveToolbarPanel('link');
+  };
+
+  const handleInsertLink = () => {
+    const sanitized = sanitizeStoryHref(linkUrl);
+    if (!sanitized) {
+      showError('Please enter a valid web URL (e.g. https://example.com)');
+      return;
+    }
+    const { start, end } = pendingSelectionRef.current;
+    applyTextareaEdit(insertMarkdownLink(fullStoryNarrative, start, end, linkLabel, sanitized));
+    setLinkLabel('');
+    setLinkUrl('');
+    setActiveToolbarPanel('none');
+  };
+
+  const handleToggleTablePanel = () => {
+    if (activeToolbarPanel === 'table') {
+      setActiveToolbarPanel('none');
+      return;
+    }
+    const { start, end } = getTextareaSelection();
+    pendingSelectionRef.current = { start, end };
+    setEditorMode('write');
+    setActiveToolbarPanel('table');
+  };
+
+  const handleInsertTablePreset = (preset: 'basic' | 'expenses' | 'itinerary') => {
+    const templates: Record<'basic' | 'expenses' | 'itinerary', string> = {
+      basic: [
+        '| Column 1 | Column 2 |',
+        '| --- | --- |',
+        '| Detail 1 | Detail 2 |',
+        '| Detail 3 | Detail 4 |',
+      ].join('\n'),
+      expenses: [
+        '| Category | Details | Cost |',
+        '| --- | --- | --- |',
+        '| Transport | Overnight bus / train | Rs. 1,200 |',
+        '| Stay | Zostel / Homestay (2 nights) | Rs. 2,400 |',
+        '| Food | Local cafes & meals | Rs. 1,100 |',
+      ].join('\n'),
+      itinerary: [
+        '| Day | Highlight | Timing |',
+        '| --- | --- | --- |',
+        '| Day 1 | Arrival & sunset viewpoint | Evening |',
+        '| Day 2 | Main trek & local food | Full Day |',
+      ].join('\n'),
+    };
+    const { start, end } = pendingSelectionRef.current;
+    applyTextareaEdit(insertMarkdownBlock(fullStoryNarrative, start, end, templates[preset]));
+    setActiveToolbarPanel('none');
+  };
+
+  const handleNarrativeKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      handleInlineFormat('**', 'bold text');
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      handleInlineFormat('*', 'italic text');
+    }
+  };
 
   // =========================================================================
   // STEP 4 STATE: REVIEW & POST
@@ -231,6 +362,11 @@ export const CreateStoryPage: React.FC = () => {
   const [categories, setCategories] = useState<string[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [uploadingPhotoCount, setUploadingPhotoCount] = useState(0);
+
+  useEffect(() => {
+    warmBackend();
+  }, []);
 
   const toggleCategory = (cat: string) => {
     setCategories((prev) =>
@@ -242,7 +378,8 @@ export const CreateStoryPage: React.FC = () => {
     if (isLoggedIn) {
       return uploadMediaFile(file);
     }
-    return readFileAsDataUrl(file);
+    const optimized = await optimizeImageForUpload(file);
+    return readFileAsDataUrl(optimized);
   };
 
   const handleCoverFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -267,17 +404,34 @@ export const CreateStoryPage: React.FC = () => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (files.length === 0) return;
+
     setIsUploadingPhoto(true);
+    setUploadingPhotoCount(files.length);
+    let addedCount = 0;
+
     try {
-      const uploaded = await Promise.all(files.map((f) => uploadOrReadPhoto(f)));
-      const valid = uploaded.filter(Boolean);
-      if (valid.length > 0) {
-        setStoryPhotos((prev) => Array.from(new Set([...prev, ...valid])));
-        success(`${valid.length} ${valid.length === 1 ? 'photo' : 'photos'} added to story gallery!`);
+      await Promise.all(
+        files.map(async (f) => {
+          try {
+            const url = await uploadOrReadPhoto(f);
+            if (url) {
+              addedCount += 1;
+              setStoryPhotos((prev) => (prev.includes(url) ? prev : [...prev, url]));
+            }
+          } finally {
+            setUploadingPhotoCount((c) => Math.max(0, c - 1));
+          }
+        })
+      );
+      if (addedCount > 0) {
+        success(`${addedCount} ${addedCount === 1 ? 'photo' : 'photos'} added to story gallery!`);
+      } else {
+        showError('Could not add selected photos.');
       }
     } catch {
       showError('Could not add selected photos.');
     } finally {
+      setUploadingPhotoCount(0);
       setIsUploadingPhoto(false);
     }
   };
@@ -359,19 +513,19 @@ export const CreateStoryPage: React.FC = () => {
       {/* HERO BANNER (Screen 1 in image) */}
       {/* ========================================================================= */}
       {step === 1 ? (
-        <div className="relative rounded-3xl border border-emerald-200/60 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 p-6 sm:p-8 shadow-xs overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="relative rounded-2xl sm:rounded-3xl border border-emerald-200/60 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 p-4 sm:p-8 shadow-xs overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
           <div className="flex-1 text-left z-10">
-            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-gray-900 tracking-tight">
+            <h1 className="font-heading font-extrabold text-xl sm:text-3xl text-gray-900 tracking-tight">
               Create a Travel Story
             </h1>
-            <p className="text-xs sm:text-sm text-gray-600 mt-1.5 leading-relaxed max-w-lg">
+            <p className="text-xs sm:text-sm text-gray-600 mt-1 sm:mt-1.5 leading-relaxed max-w-lg">
               Turn your diary experiences into an inspiring, practical travel story for fellow
               travellers.
             </p>
           </div>
 
-          {/* Right Hiker Landscape Banner with Script Quote */}
-          <div className="w-full md:w-80 h-32 sm:h-36 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-white/60">
+          {/* Right Hiker Landscape Banner with Script Quote (hidden on small phones) */}
+          <div className="hidden md:block md:w-80 h-36 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-white/60">
             <SafeImage
               src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80"
               alt="Hiker journey"
@@ -437,11 +591,11 @@ export const CreateStoryPage: React.FC = () => {
                 >
                   {isCompleted ? <Check className="w-3 h-3 stroke-[3]" /> : item.id}
                 </span>
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className={`whitespace-nowrap ${isCurrent ? 'inline' : 'hidden sm:inline'}`}>{item.label}</span>
               </button>
 
               {idx < arr.length - 1 && (
-                <div className="flex-1 h-0.5 mx-2 bg-gray-200 rounded-full overflow-hidden">
+                <div className="flex-1 h-0.5 mx-1.5 sm:mx-2 bg-gray-200 rounded-full overflow-hidden min-w-[10px]">
                   <div
                     className={`h-full transition-all duration-300 ${
                       step > item.id ? 'bg-primary w-full' : 'w-0'
@@ -724,7 +878,7 @@ export const CreateStoryPage: React.FC = () => {
       {step === 2 && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-300">
           {/* Left Column: Form Details (2 cols) */}
-          <div className="lg:col-span-2 bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-8 shadow-xs space-y-5">
+          <div className="lg:col-span-2 bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 p-4 sm:p-8 shadow-xs space-y-4 sm:space-y-5">
             {/* Story Title */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -764,7 +918,7 @@ export const CreateStoryPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                   Travel Dates <span className="text-emerald-600">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-2">
                   <div>
                     <span className="block text-[11px] text-gray-500 font-medium mb-1">
                       From Date
@@ -822,7 +976,7 @@ export const CreateStoryPage: React.FC = () => {
                   onChange={handleCoverFileSelected}
                   className="hidden"
                 />
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   {coverPhoto ? (
                     <SafeImage
                       src={coverPhoto}
@@ -875,26 +1029,26 @@ export const CreateStoryPage: React.FC = () => {
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="text-xs sm:text-sm font-semibold text-gray-500 hover:text-primary transition-colors cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-gray-500 hover:text-primary transition-colors cursor-pointer py-2"
               >
                 &larr; Back
               </button>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 ml-auto">
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  className="px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer"
+                  className="px-3.5 sm:px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Save as Draft
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="inline-flex items-center gap-1 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-4 sm:px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-4 h-4" />
@@ -1061,72 +1215,251 @@ export const CreateStoryPage: React.FC = () => {
           </aside>
 
           {/* Right Column: Editor Panel */}
-          <main className="lg:col-span-2 bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-8 shadow-xs space-y-6 text-left">
+          <main className="lg:col-span-2 bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-8 shadow-xs space-y-6 text-left min-w-0">
             {/* Section: Full Story */}
             <div className="space-y-3">
-              <h3 className="font-heading font-bold text-base text-gray-900">Full Story</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-heading font-bold text-base text-gray-900">Full Story</h3>
+                <div
+                  className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-100/80 p-0.5 text-xs font-semibold"
+                  role="tablist"
+                  aria-label="Story editor mode"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorMode === 'write'}
+                    onClick={() => setEditorMode('write')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      editorMode === 'write'
+                        ? 'bg-white text-gray-900 shadow-xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Write</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorMode === 'preview'}
+                    onClick={() => {
+                      setActiveToolbarPanel('none');
+                      setEditorMode('preview');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      editorMode === 'preview'
+                        ? 'bg-white text-primary shadow-xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span>Preview</span>
+                  </button>
+                </div>
+              </div>
 
               {/* Rich Text Toolbar */}
               <div className="flex items-center gap-1 p-1.5 rounded-xl border border-gray-200 bg-gray-50/70 text-gray-600 flex-wrap">
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Bold (Ctrl+B)"
                   aria-label="Bold"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInlineFormat('**', 'bold text')}
+                  className="p-2 sm:p-1.5 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Italic (Ctrl+I)"
                   aria-label="Italic"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInlineFormat('*', 'italic text')}
+                  className="p-2 sm:p-1.5 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Insert link"
                   aria-label="Link"
+                  aria-expanded={activeToolbarPanel === 'link'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleToggleLinkPanel}
+                  className={`p-2 sm:p-1.5 rounded-lg transition-all cursor-pointer ${
+                    activeToolbarPanel === 'link'
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                      : 'hover:bg-white hover:text-gray-900 hover:shadow-xs'
+                  }`}
                 >
                   <LinkIcon className="w-3.5 h-3.5" />
                 </button>
                 <div className="w-px h-4 bg-gray-300 mx-1" />
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Bullet list"
                   aria-label="Bullet list"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleLineFormat('bullet')}
+                  className="p-2 sm:p-1.5 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Numbered list"
                   aria-label="Numbered list"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleLineFormat('ordered')}
+                  className="p-2 sm:p-1.5 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Quote or pro tip"
                   aria-label="Quote"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleLineFormat('quote')}
+                  className="p-2 sm:p-1.5 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <Quote className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  className="p-1.5 rounded-lg hover:bg-white hover:text-gray-900"
+                  title="Insert table"
                   aria-label="Table"
+                  aria-expanded={activeToolbarPanel === 'table'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleToggleTablePanel}
+                  className={`p-2 sm:p-1.5 rounded-lg transition-all cursor-pointer ${
+                    activeToolbarPanel === 'table'
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                      : 'hover:bg-white hover:text-gray-900 hover:shadow-xs'
+                  }`}
                 >
                   <Table className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Narrative Textarea */}
-              <textarea
-                rows={4}
-                value={fullStoryNarrative}
-                onChange={(e) => setFullStoryNarrative(e.target.value)}
-                className="w-full p-4 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all resize-y text-gray-700 leading-relaxed font-sans"
-              />
+              {/* Inline Link Builder Bar */}
+              {activeToolbarPanel === 'link' && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2.5 animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={linkLabel}
+                      onChange={(e) => setLinkLabel(e.target.value)}
+                      placeholder="Link text (e.g. HRTC Volvo booking)"
+                      aria-label="Link text"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs sm:text-sm text-gray-800 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                    />
+                    <input
+                      type="url"
+                      value={linkUrl}
+                      onChange={(e) => setLinkUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleInsertLink();
+                        } else if (e.key === 'Escape') {
+                          setActiveToolbarPanel('none');
+                        }
+                      }}
+                      placeholder="https://example.com"
+                      aria-label="Link URL"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs sm:text-sm text-gray-800 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveToolbarPanel('none')}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 hover:bg-white border border-transparent hover:border-gray-200 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInsertLink}
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-primary/90 shadow-xs transition-colors cursor-pointer"
+                    >
+                      Insert Link
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Inline Table Template Bar */}
+              {activeToolbarPanel === 'table' && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 flex flex-wrap items-center justify-between gap-2 animate-in fade-in duration-150">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-emerald-950">Insert table:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertTablePreset('basic')}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-800 border border-emerald-200 hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                    >
+                      2x2 Table
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertTablePreset('expenses')}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-800 border border-emerald-200 hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                    >
+                      Expenses Table
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertTablePreset('itinerary')}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-800 border border-emerald-200 hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                    >
+                      Itinerary Table
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close table options"
+                    onClick={() => setActiveToolbarPanel('none')}
+                    className="p-1 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Narrative Editor or Formatted Preview */}
+              {editorMode === 'write' ? (
+                <div className="space-y-1.5">
+                  <textarea
+                    ref={storyTextareaRef}
+                    rows={7}
+                    value={fullStoryNarrative}
+                    onChange={(e) => setFullStoryNarrative(e.target.value)}
+                    onKeyDown={handleNarrativeKeyDown}
+                    placeholder="Write your travel story here... Highlight text and click Bold, Italic, Link, Lists, Quote, or Table above."
+                    className="w-full p-4 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none transition-all resize-y text-gray-700 leading-relaxed font-sans min-h-[150px]"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Tip: Highlight any word to format, press Ctrl/Cmd+B for bold or Ctrl/Cmd+I for italic, and switch to Preview to check formatting.
+                  </p>
+                </div>
+              ) : (
+                <div
+                  data-testid="story-rich-preview"
+                  className="w-full min-h-[168px] p-4 rounded-xl border border-gray-200 bg-gray-50/40"
+                >
+                  {fullStoryNarrative.trim() ? (
+                    <StoryRichContent content={fullStoryNarrative} />
+                  ) : (
+                    <p className="text-sm text-gray-400 italic">
+                      Nothing written yet. Switch back to Write to start crafting your story.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Photos Gallery Row */}
               <input
@@ -1165,8 +1498,18 @@ export const CreateStoryPage: React.FC = () => {
                   onClick={() => galleryInputRef.current?.click()}
                   className="h-20 px-4 rounded-xl border border-gray-300 hover:border-primary text-gray-600 hover:text-primary text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>{isUploadingPhoto ? 'Adding...' : 'Add Photos'}</span>
+                  {isUploadingPhoto ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isUploadingPhoto
+                      ? uploadingPhotoCount > 1
+                        ? `Adding (${uploadingPhotoCount})...`
+                        : 'Adding...'
+                      : 'Add Photos'}
+                  </span>
                 </button>
                 {selectedExperiencePhotos.some((p) => !storyPhotos.includes(p)) && (
                   <button
@@ -1187,26 +1530,26 @@ export const CreateStoryPage: React.FC = () => {
             </div>
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="text-xs sm:text-sm font-semibold text-gray-500 hover:text-primary transition-colors cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-gray-500 hover:text-primary transition-colors cursor-pointer py-2"
               >
                 &larr; Back
               </button>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 ml-auto">
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  className="px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer"
+                  className="px-3.5 sm:px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Save as Draft
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep(4)}
-                  className="inline-flex items-center gap-1 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-4 sm:px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-4 h-4" />
@@ -1269,6 +1612,12 @@ export const CreateStoryPage: React.FC = () => {
                 <p className="text-xs sm:text-sm text-gray-700 leading-relaxed pt-1">
                   {storySummary}
                 </p>
+              )}
+
+              {includedModules.fullStory && fullStoryNarrative.trim() && (
+                <div className="pt-3 border-t border-gray-100">
+                  <StoryRichContent content={fullStoryNarrative} />
+                </div>
               )}
 
               {/* Photo gallery preview (real user photos only) */}

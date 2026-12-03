@@ -164,22 +164,30 @@ export const sendMessage = async (
 
     await newMsg.save();
 
-    // Create notifications for other members
-    const recipientIds = trip.members
-      .map((m) => m.id)
-      .filter((uid) => uid !== req.user!.id);
+    // Create notifications for every other confirmed participant (both trip leader and members)
+    const recipientIds = Array.from(
+      new Set([
+        ...(trip.leader?.id ? [trip.leader.id] : []),
+        ...(trip.members || []).map((m) => m.id),
+      ])
+    ).filter((uid) => Boolean(uid) && uid !== req.user!.id);
 
-    for (const recipientId of recipientIds) {
-      await Notification.create({
-        id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-        userId: recipientId,
-        type: 'trip_update',
-        title: `${req.user.name} in ${trip.name}`,
-        message: text.trim().substring(0, 100),
-        timestamp: 'Just now',
-        read: false,
-        link: `/app/messages`,
-      });
+    const previewText = text.trim();
+    const snippet = previewText.length > 120 ? `${previewText.slice(0, 117)}...` : previewText;
+
+    if (recipientIds.length > 0) {
+      await Notification.insertMany(
+        recipientIds.map((recipientId) => ({
+          id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          userId: recipientId,
+          type: 'trip_update',
+          title: `${req.user!.name} sent a message in ${trip.name}`,
+          message: snippet,
+          timestamp: 'Just now',
+          read: false,
+          link: `/app/trips/${trip.id}?tab=chat`,
+        }))
+      );
     }
 
     sendSuccess(res, newMsg, 'Message sent', 201);

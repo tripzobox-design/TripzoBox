@@ -833,7 +833,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     ).
                   </p>
 
-                  <div className="flex items-center gap-2 mt-3">
+                  <div className="flex flex-wrap items-center gap-2 mt-3">
                     <button
                       type="button"
                       onClick={() => signupFileInputRef.current?.click()}
@@ -1080,7 +1080,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
               <p className="text-xs sm:text-sm text-gray-500 mt-2 mb-1">
                 We've sent a verification link to
               </p>
-              <p className="font-heading font-bold text-sm sm:text-base text-gray-900 mb-4">
+              <p className="font-heading font-bold text-sm sm:text-base text-gray-900 mb-4 break-all">
                 {emailOrPhone || user?.email || 'your email'}
               </p>
 
@@ -1103,11 +1103,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
               </div>
 
               {/* 6-digit Email Verification OTP Group */}
-              <div className="my-5 p-5 bg-white rounded-2xl border border-emerald-100/90 shadow-2xs text-center">
+              <div className="my-5 p-3.5 sm:p-5 bg-white rounded-2xl border border-emerald-100/90 shadow-2xs text-center">
                 <p className="text-xs font-bold text-gray-800 mb-1">
                   Enter 6-Digit Email Verification Code
                 </p>
-                <p className="text-[11px] text-gray-500 mb-3.5">
+                <p className="text-[11px] text-gray-500 mb-3.5 break-all">
                   Enter the code sent to {emailOrPhone || user?.email || 'your email'}
                 </p>
                 <div className="flex justify-center mb-1">
@@ -1189,7 +1189,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       {/* LEFT COLUMN: Visual Brand Pane */}
       {/* Matches Screen 1 for Sign Up, Screen 5 for Login */}
       {/* ========================================================================= */}
-      <div className="relative lg:w-1/2 lg:min-h-screen min-h-[260px] sm:min-h-[340px] flex flex-col justify-between p-5 sm:p-10 lg:p-14 text-white overflow-hidden bg-emerald-950">
+      <div className="relative lg:w-1/2 lg:min-h-screen min-h-[205px] sm:min-h-[340px] flex flex-col justify-between p-4 sm:p-10 lg:p-14 text-white overflow-hidden bg-emerald-950">
         {/* Full-bleed background image with smooth crossfade */}
         <div className="absolute inset-0 z-0">
           <SafeImage
@@ -1485,9 +1485,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 sm:right-3.5 text-gray-400 hover:text-gray-700 p-0.5 cursor-pointer"
+                  className="absolute right-2 sm:right-2.5 text-gray-400 hover:text-gray-700 p-2 cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {errors.password && (
@@ -1524,12 +1524,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 sm:right-3.5 text-gray-400 hover:text-gray-700 p-0.5 cursor-pointer"
+                    className="absolute right-2 sm:right-2.5 text-gray-400 hover:text-gray-700 p-2 cursor-pointer"
                   >
                     {showConfirmPassword ? (
-                      <EyeOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <EyeOff className="w-4 h-4" />
                     ) : (
-                      <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <Eye className="w-4 h-4" />
                     )}
                   </button>
                 </div>

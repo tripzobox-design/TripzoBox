@@ -164,8 +164,97 @@ export const AdminTripsPage: React.FC = () => {
           }}
         />
       ) : (
-        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-subtle">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-subtle">
+          {/* Mobile Compact Cards */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {trips.map((t) => (
+              <div key={t.id} className="p-3.5 space-y-2.5 text-left">
+                <div className="flex items-start gap-3">
+                  <SafeImage
+                    src={t.coverImageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
+                    alt={t.name}
+                    containerClassName="w-12 h-12 rounded-xl shrink-0"
+                    className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        to={`/admin/trips/${t.id}`}
+                        className="text-sm font-bold text-slate-900 hover:text-emerald-700 line-clamp-1"
+                      >
+                        {t.name}
+                      </Link>
+                      <span
+                        className={`shrink-0 inline-flex items-center text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                          t.status === 'open'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : t.status === 'full'
+                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                            : t.status === 'closed'
+                            ? 'bg-red-50 text-red-700 border border-red-200'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {t.destination} • {t.durationDays}d · ₹{t.budgetPerPerson?.toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      By {t.leader?.name} · {t.members?.length || 1}/{t.maxMembers} seats
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-1.5 pt-1">
+                  <Link
+                    to={`/admin/trips/${t.id}`}
+                    className="p-2 rounded-xl text-slate-600 bg-slate-50 hover:text-emerald-700 hover:bg-slate-100 transition"
+                    aria-label="Inspect Trip"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </Link>
+                  {t.status !== 'closed' ? (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedTrip(t); setModalAction('hide'); }}
+                      className="p-2 rounded-xl text-amber-600 bg-amber-50 hover:bg-amber-100 transition"
+                      aria-label="Unpublish Trip"
+                    >
+                      <Ban className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedTrip(t); setModalAction('restore'); }}
+                      className="p-2 rounded-xl text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition"
+                      aria-label="Restore Trip"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedTrip(t); setModalAction('cancel'); }}
+                    className="p-2 rounded-xl text-red-500 bg-red-50 hover:bg-red-100 transition"
+                    aria-label="Cancel for Safety Concerns"
+                  >
+                    <ShieldAlert className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedTrip(t); setModalAction('delete'); }}
+                    className="p-2 rounded-xl text-slate-500 bg-slate-50 hover:text-red-600 hover:bg-red-50 transition"
+                    aria-label="Permanently Remove Trip"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
                 <tr>

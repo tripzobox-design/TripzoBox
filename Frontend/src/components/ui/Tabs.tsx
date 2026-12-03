@@ -58,14 +58,14 @@ export const Tabs: React.FC<TabsProps> = ({
 
   if (variant === 'segmented') {
     return (
-      <div className={`flex items-center p-1 bg-light-bg rounded-xl border border-border ${className}`}>
+      <div className={`flex items-center min-w-0 max-w-full overflow-x-auto no-scrollbar p-1 bg-light-bg rounded-xl border border-border ${className}`}>
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab;
           return (
             <button
               key={tab.id}
               onClick={() => onChange(tab.id)}
-              className={`flex-1 text-center py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200
+              className={`flex-1 shrink-0 whitespace-nowrap text-center py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200
                 ${
                   isActive
                     ? 'bg-primary text-white shadow-subtle'

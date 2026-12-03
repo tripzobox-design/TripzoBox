@@ -127,7 +127,7 @@ export const DestinationDetailPage: React.FC = () => {
   );
 
   return (
-    <div className={`flex flex-col gap-8 text-left w-full max-w-7xl 2xl:max-w-[1536px] mx-auto ${isInApp ? '' : 'px-4 sm:px-6 lg:px-8 py-8 sm:py-10'}`}>
+    <div className={`flex flex-col gap-5 sm:gap-6 text-left w-full max-w-7xl 2xl:max-w-[1536px] mx-auto ${isInApp ? '' : 'px-4 sm:px-6 lg:px-8 py-5 sm:py-7'}`}>
       <SEO
         title={`${destination.name}, ${destination.state} — Travel Guide & Highlights`}
         description={destination.shortDescription || destination.longDescription?.slice(0, 155) || `Plan your visit to ${destination.name}, ${destination.state}. Best time to visit, weather, budget estimates, and attractions on TripzoBox.`}
@@ -159,14 +159,18 @@ export const DestinationDetailPage: React.FC = () => {
 
       {/* Main Hero & Visual Showcase */}
       <div className="space-y-3">
-        <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden sm:aspect-[21/9] min-h-[240px] sm:min-h-[300px] sm:max-h-[460px] w-full bg-text shadow-float flex flex-col justify-between p-4 sm:p-8 lg:p-10">
+        <div
+          data-testid="destination-hero"
+          className="relative rounded-2xl sm:rounded-3xl overflow-hidden min-h-[250px] sm:min-h-[320px] lg:h-[380px] w-full bg-emerald-950 shadow-float flex flex-col justify-between p-4 sm:p-7 lg:p-9"
+        >
           <SafeImage
             src={currentHeroImage}
             alt={destination.name}
+            loading="eager"
             containerClassName="absolute inset-0 w-full h-full"
-            className="w-full h-full object-cover transition-all duration-500"
+            className="absolute inset-0 w-full h-full object-cover transition-all duration-500"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/25 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/25 pointer-events-none" />
 
           {/* Badges Top Left & Right */}
           <div className="relative z-10 flex flex-wrap gap-2">
@@ -266,28 +270,28 @@ export const DestinationDetailPage: React.FC = () => {
       </div>
 
       {/* Overview & Quick Info Card */}
-      <div className="bg-white rounded-2xl border border-border p-6 sm:p-8 shadow-card grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div className="md:col-span-2 space-y-4">
-          <h3 className="font-heading font-bold text-xl text-text">
+      <div className="bg-white rounded-2xl border border-border p-5 sm:p-7 shadow-card grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-start">
+        <div className="md:col-span-2 space-y-4 min-w-0">
+          <h3 className="font-heading font-bold text-lg sm:text-xl text-text">
             About {destination.name}
           </h3>
-          <p className="text-sm text-text-muted leading-relaxed">
+          <p className="text-sm text-text-muted leading-relaxed break-words">
             {destination.longDescription || destination.shortDescription}
           </p>
 
-          {destination.topAttractions && (
-            <div className="pt-3">
+          {Array.isArray(destination.topAttractions) && destination.topAttractions.filter(Boolean).length > 0 && (
+            <div className="pt-2">
               <h4 className="font-heading font-semibold text-sm text-text mb-2.5">
                 Top Attractions & Highlights
               </h4>
               <div className="flex flex-wrap gap-2">
-                {destination.topAttractions.map((attraction, i) => (
+                {destination.topAttractions.filter(Boolean).map((attraction, i) => (
                   <span
                     key={i}
                     className="inline-flex items-center gap-1.5 text-xs bg-light-bg text-text font-medium px-3.5 py-1.5 rounded-full border border-border"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-primary" />
-                    {attraction}
+                    <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>{attraction}</span>
                   </span>
                 ))}
               </div>

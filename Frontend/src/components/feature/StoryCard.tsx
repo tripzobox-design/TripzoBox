@@ -228,13 +228,13 @@ export const StoryCard: React.FC<StoryCardProps> = ({
 
         {/* Top-Left Badge */}
         {story.badge && (
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-white/95 backdrop-blur-xs text-gray-800 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full flex items-center gap-1 sm:gap-1.5 shadow-2xs border border-gray-200/60 z-10 select-none">
+          <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 max-w-[calc(100%-56px)] bg-white/95 backdrop-blur-xs text-gray-800 text-[10px] sm:text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 sm:gap-1.5 shadow-2xs border border-gray-200/60 z-10 select-none truncate">
             {isFlameBadge ? (
-              <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 fill-amber-500" />
+              <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 fill-amber-500 shrink-0" />
             ) : (
-              <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 fill-emerald-600" />
+              <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 fill-emerald-600 shrink-0" />
             )}
-            <span>{story.badge}</span>
+            <span className="truncate">{story.badge}</span>
           </div>
         )}
 
@@ -242,7 +242,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         <button
           type="button"
           onClick={handleToggleBookmark}
-          className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 rounded-lg backdrop-blur-xs transition-all z-10 cursor-pointer ${
+          className={`absolute top-2.5 right-2.5 sm:top-3 sm:right-3 p-2 sm:p-1.5 rounded-lg backdrop-blur-xs transition-all z-10 cursor-pointer ${
             isBookmarked
               ? 'bg-primary text-white shadow-xs'
               : 'bg-black/40 hover:bg-black/60 text-white'

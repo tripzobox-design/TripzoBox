@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Heart,
@@ -93,15 +94,19 @@ export const TripCard: React.FC<TripCardProps> = ({
     </div>
   );
 
-  const deleteModalElement = !onDelete && canShowDelete ? (
-    <div onClick={(e) => e.stopPropagation()}>
-      <DeleteTripModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        trip={trip}
-      />
-    </div>
-  ) : null;
+  const deleteModalElement =
+    !onDelete && canShowDelete && typeof document !== 'undefined'
+      ? createPortal(
+          <div onClick={(e) => e.stopPropagation()}>
+            <DeleteTripModal
+              isOpen={isDeleteModalOpen}
+              onClose={() => setIsDeleteModalOpen(false)}
+              trip={trip}
+            />
+          </div>,
+          document.body
+        )
+      : null;
 
   const badgeText = trip.badge || (trip.tripType === 'solo' ? 'Solo Friendly' : trip.tripType === 'couple' ? 'Couple Friendly' : 'Group Trip');
   const ratingValue = trip.rating || 4.8;

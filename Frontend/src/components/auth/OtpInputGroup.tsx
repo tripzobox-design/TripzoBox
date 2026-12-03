@@ -78,7 +78,7 @@ export const OtpInputGroup: React.FC<OtpInputGroupProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 sm:gap-3.5 my-4">
+    <div className="flex items-center justify-center gap-1.5 min-[380px]:gap-2 sm:gap-3.5 my-4 max-w-full">
       {Array.from({ length: 6 }).map((_, idx) => (
         <input
           key={idx}
@@ -90,7 +90,7 @@ export const OtpInputGroup: React.FC<OtpInputGroupProps> = ({
           onChange={(e) => handleChange(idx, e)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
           onPaste={handlePaste}
-          className={`w-11 h-12 sm:w-13 sm:h-14 text-center text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none
+          className={`w-9 h-11 min-[380px]:w-11 min-[380px]:h-12 sm:w-13 sm:h-14 text-center text-base min-[380px]:text-lg sm:text-xl font-bold rounded-xl border transition-all duration-200 outline-none shrink-0
             ${
               value[idx]
                 ? 'border-primary bg-primary/5 text-primary shadow-xs ring-1 ring-primary/30'

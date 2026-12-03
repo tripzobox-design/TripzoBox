@@ -11,10 +11,11 @@ import { UserBlock } from '../models/UserBlock.js';
 import { ModerationAction } from '../models/ModerationAction.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sendSuccess, sendError } from '../utils/response.js';
-import { sendPhoneOtp, getSmsProviderStatus } from '../services/smsService.js';
+import { sendPhoneOtp, getSmsProviderStatus, sendEmergencyAlertSms } from '../services/smsService.js';
 import { getAuthSettings } from '../services/authSettingsService.js';
 import { identityVerificationService } from '../services/identityVerificationService.js';
-import { sendVerificationEmail } from '../services/emailService.js';
+import { sendVerificationEmail, sendEmergencyTripShareEmail } from '../services/emailService.js';
+import { VaultSettings } from '../models/VaultSettings.js';
 import { signToken, setAuthCookie } from '../utils/token.js';
 import { config } from '../config/env.js';
 
@@ -1353,27 +1354,191 @@ export const shareTripWithEmergencyContact = async (
       return;
     }
 
-    const { tripId, contactPhone, contactEmail, shareLocationConsent } = req.body;
-    if (!tripId) {
-      sendError(res, 'tripId is required', 400);
+    const { tripId, contactPhone, contactEmail, shareLocationConsent, location } = req.body || {};
+    const cleanPhone = typeof contactPhone === 'string' ? contactPhone.trim() : '';
+    const cleanEmail = typeof contactEmail === 'string' ? contactEmail.trim().toLowerCase() : '';
+
+    if (!cleanPhone && !cleanEmail) {
+      sendError(res, 'Please provide at least an emergency phone number or email address.', 400);
       return;
     }
 
-    const trip = await Trip.findOne({ id: tripId });
-    if (!trip) {
-      sendError(res, 'Trip not found', 404);
+    if (cleanPhone && cleanPhone.replace(/\D/g, '').length < 7) {
+      sendError(res, 'Please enter a valid emergency phone number.', 400);
       return;
+    }
+
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      sendError(res, 'Please enter a valid emergency email address.', 400);
+      return;
+    }
+
+    let trip = null;
+    if (tripId) {
+      trip = await Trip.findOne({ id: tripId });
+      if (!trip) {
+        sendError(res, 'Trip not found', 404);
+        return;
+      }
+    }
+
+    // Parse & validate optional device coordinates
+    let validLocation: { lat: number; lng: number } | null = null;
+    if (shareLocationConsent && location && typeof location === 'object') {
+      const lat = Number((location as any).lat);
+      const lng = Number((location as any).lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        validLocation = { lat, lng };
+      }
+    }
+    const mapsUrl = validLocation
+      ? `https://www.google.com/maps?q=${encodeURIComponent(`${validLocation.lat},${validLocation.lng}`)}`
+      : '';
+
+    // Persist emergency contact details onto User profile and sync empty Vault primaryContact
+    const prevContact = req.user.emergencyContact || {};
+    req.user.emergencyContact = {
+      name: prevContact.name || '',
+      phone: cleanPhone,
+      email: cleanEmail,
+      relationship: prevContact.relationship || '',
+    };
+    await req.user.save();
+
+    if (cleanPhone) {
+      try {
+        let vaultSettings = await VaultSettings.findOne({ userId: req.user.id });
+        if (!vaultSettings) {
+          vaultSettings = new VaultSettings({
+            userId: req.user.id,
+            emergencyConfig: {
+              includedDocTypes: ['Passport', 'Insurance'],
+              primaryContact: cleanPhone,
+              secondaryContact: '',
+            },
+          });
+          await vaultSettings.save();
+        } else if (
+          !vaultSettings.emergencyConfig?.primaryContact ||
+          vaultSettings.emergencyConfig.primaryContact === '+91 98765 43210'
+        ) {
+          vaultSettings.emergencyConfig = {
+            includedDocTypes: vaultSettings.emergencyConfig?.includedDocTypes || ['Passport', 'Insurance'],
+            primaryContact: cleanPhone,
+            secondaryContact: vaultSettings.emergencyConfig?.secondaryContact || '',
+          };
+          await vaultSettings.save();
+        }
+      } catch (vaultErr) {
+        console.warn('[EmergencyShare] Failed syncing Vault primaryContact:', vaultErr);
+      }
+    }
+
+    const emailDelivery: { attempted: boolean; sent: boolean; simulated: boolean; error?: string } = {
+      attempted: Boolean(cleanEmail && trip),
+      sent: false,
+      simulated: false,
+    };
+    const smsDelivery: {
+      attempted: boolean;
+      sent: boolean;
+      simulated: boolean;
+      status: string;
+      error?: string;
+    } = {
+      attempted: Boolean(cleanPhone && trip),
+      sent: false,
+      simulated: false,
+      status: trip ? 'NOT_REQUESTED' : 'SAVED_ONLY',
+    };
+
+    if (trip) {
+      if (cleanEmail) {
+        try {
+          const emailRes = await sendEmergencyTripShareEmail({
+            to: cleanEmail,
+            travellerName: req.user.name || 'TripzoBox Traveller',
+            travellerPhone: req.user.phone,
+            travellerEmail: req.user.email,
+            emergencyPhone: cleanPhone || undefined,
+            tripName: trip.name,
+            tripId: trip.id,
+            destination: trip.destination,
+            startDate: trip.startDate,
+            endDate: trip.endDate,
+            leaderName: trip.leader?.name || trip.organizerName,
+            leaderPhone: trip.leader?.phone,
+            location: validLocation,
+            shareLocationConsent: Boolean(shareLocationConsent),
+          });
+          emailDelivery.sent = Boolean(emailRes.sent);
+          emailDelivery.simulated = Boolean(emailRes.isSimulated);
+        } catch (emailErr: any) {
+          emailDelivery.error = emailErr?.message || 'Email delivery failed';
+        }
+      }
+
+      if (cleanPhone) {
+        const smsTextParts = [
+          `TripzoBox Safety Alert: ${req.user.name || 'Your contact'} shared trip "${trip.name}" (${trip.destination}, ${trip.startDate} to ${trip.endDate}).`,
+        ];
+        if (mapsUrl) {
+          smsTextParts.push(`Location: ${mapsUrl}`);
+        }
+        smsTextParts.push(`Details: ${config.frontendUrl}/trips/${trip.id}`);
+        const smsRes = await sendEmergencyAlertSms(cleanPhone, smsTextParts.join(' '));
+        smsDelivery.status = smsRes.status;
+        smsDelivery.sent = Boolean(smsRes.success);
+        smsDelivery.simulated = Boolean(smsRes.isSimulated);
+        if (smsRes.error) {
+          smsDelivery.error = smsRes.error;
+        }
+      }
+    }
+
+    const emailOnlyFailed =
+      Boolean(trip) && Boolean(cleanEmail) && !cleanPhone && !emailDelivery.sent;
+    if (emailOnlyFailed) {
+      sendError(
+        res,
+        `Emergency contact saved, but email delivery failed: ${emailDelivery.error || 'Email service unavailable'}`,
+        502
+      );
+      return;
+    }
+
+    let message = 'Emergency contact info saved to your profile.';
+    if (trip) {
+      if (emailDelivery.sent && smsDelivery.sent) {
+        message = 'Emergency contact saved and itinerary sent via email & SMS!';
+      } else if (emailDelivery.sent) {
+        message =
+          cleanPhone && !smsDelivery.sent
+            ? 'Emergency contact saved & email dispatched! (SMS gateway is not active for alert messages; email was sent.)'
+            : 'Emergency contact saved and trip itinerary emailed!';
+      } else if (smsDelivery.sent) {
+        message = 'Emergency contact saved and trip safety SMS dispatched!';
+      } else {
+        message =
+          'Emergency contact saved to your profile, though live SMS delivery is unavailable right now. Add an emergency email to receive instant itinerary alerts.';
+      }
     }
 
     sendSuccess(
       res,
       {
-        tripId,
-        sharedWith: contactPhone || contactEmail || 'Emergency Contacts',
-        itinerarySummary: `${trip.name} (${trip.destination}, ${trip.startDate} to ${trip.endDate})`,
-        locationSharingActive: Boolean(shareLocationConsent),
+        tripId: trip?.id || null,
+        savedContact: req.user.emergencyContact,
+        sharedWith: [cleanPhone, cleanEmail].filter(Boolean).join(' · ') || 'Emergency Contacts',
+        itinerarySummary: trip ? `${trip.name} (${trip.destination}, ${trip.startDate} to ${trip.endDate})` : '',
+        locationSharingActive: Boolean(validLocation || shareLocationConsent),
+        locationUrl: mapsUrl || null,
+        delivery: {
+          email: emailDelivery,
+          sms: smsDelivery,
+        },
       },
-      'Trip details successfully shared with your designated contact.'
+      message
     );
   } catch (error) {
     next(error);

@@ -115,18 +115,144 @@ export const readFileAsDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
+const RASTER_COMPRESS_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/**
+ * Resizes and compresses large raster photos client-side before upload so multi-MB camera photos
+ * finish uploading quickly on mobile networks instead of stalling on large payloads.
+ */
+export const optimizeImageForUpload = async (
+  file: File,
+  options: { maxDimension?: number; quality?: number; minBytesToCompress?: number } = {}
+): Promise<File> => {
+  const {
+    maxDimension = 1440,
+    quality = 0.82,
+    minBytesToCompress = 140 * 1024,
+  } = options;
+
+  if (
+    typeof document === 'undefined' ||
+    !RASTER_COMPRESS_TYPES.has(file.type) ||
+    file.size <= minBytesToCompress
+  ) {
+    return file;
+  }
+
+  let objectUrl = '';
+  try {
+    const decoded = await Promise.race([
+      (async () => {
+        if (typeof createImageBitmap === 'function') {
+          const bmp = await createImageBitmap(file);
+          return {
+            width: bmp.width,
+            height: bmp.height,
+            draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => ctx.drawImage(bmp, 0, 0, w, h),
+            cleanup: () => bmp.close?.(),
+          };
+        }
+
+        objectUrl = URL.createObjectURL(file);
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Image decode failed'));
+          el.src = objectUrl;
+        });
+        return {
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+          draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => ctx.drawImage(img, 0, 0, w, h),
+          cleanup: () => {},
+        };
+      })(),
+      new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('Decode timeout')), 3000)),
+    ]);
+
+    try {
+      const { width, height } = decoded;
+      if (!width || !height) return file;
+
+      const scale = Math.min(1, maxDimension / Math.max(width, height));
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+
+      decoded.draw(ctx, targetWidth, targetHeight);
+
+      const encode = (mime: string): Promise<Blob | null> =>
+        new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime, quality));
+
+      let blob = await encode('image/webp');
+      let targetExt = '.webp';
+      let targetMime = 'image/webp';
+
+      if (!blob || blob.type !== 'image/webp') {
+        if (file.type === 'image/png') {
+          // Composite onto white before JPEG encoding if source might have transparency
+          const jpegCanvas = document.createElement('canvas');
+          jpegCanvas.width = targetWidth;
+          jpegCanvas.height = targetHeight;
+          const jCtx = jpegCanvas.getContext('2d');
+          if (jCtx) {
+            jCtx.fillStyle = '#ffffff';
+            jCtx.fillRect(0, 0, targetWidth, targetHeight);
+            jCtx.drawImage(canvas, 0, 0);
+            blob = await new Promise((resolve) => jCtx && jpegCanvas.toBlob((b) => resolve(b), 'image/jpeg', quality));
+          } else {
+            blob = await encode('image/jpeg');
+          }
+        } else {
+          blob = await encode('image/jpeg');
+        }
+        targetExt = '.jpg';
+        targetMime = 'image/jpeg';
+      }
+
+      if (!blob || blob.size >= file.size * 0.95) {
+        return file;
+      }
+
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+      return new File([blob], `${baseName}${targetExt}`, {
+        type: targetMime,
+        lastModified: Date.now(),
+      });
+    } finally {
+      decoded.cleanup();
+    }
+  } catch {
+    return file;
+  } finally {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+};
+
 /**
  * Uploads an image/media file persistently to the backend (MongoDB MediaAsset + disk cache),
- * falling back to a Data URL (never an ephemeral `blob:` URL) if the device is offline.
+ * automatically compressing large photos first and falling back to a Data URL if offline.
  */
 export const uploadMediaFile = async (
   file: File,
-  options: { scope?: 'upload' | 'vault'; allowDataUrlFallback?: boolean } = {}
+  options: { scope?: 'upload' | 'vault'; allowDataUrlFallback?: boolean; maxDimension?: number } = {}
 ): Promise<string> => {
-  const { scope = 'upload', allowDataUrlFallback = true } = options;
+  const { scope = 'upload', allowDataUrlFallback = true, maxDimension = 1440 } = options;
+
+  const preparedFile =
+    scope === 'vault'
+      ? file
+      : await optimizeImageForUpload(file, { maxDimension });
 
   try {
-    const res = await api.upload<{ url?: string }>(file, scope);
+    const res = await api.upload<{ url?: string }>(preparedFile, scope, 18000);
     const uploadedUrl = res?.data?.url;
     if (uploadedUrl) {
       return resolveImageUrl(uploadedUrl) || uploadedUrl;
@@ -137,5 +263,5 @@ export const uploadMediaFile = async (
     }
   }
 
-  return readFileAsDataUrl(file);
+  return readFileAsDataUrl(preparedFile);
 };

@@ -200,28 +200,32 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl my-6 relative animate-in fade-in max-h-[92vh] overflow-y-auto text-left">
+      <div className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-7 shadow-2xl my-4 sm:my-6 relative animate-in fade-in max-h-[90dvh] overflow-y-auto overscroll-contain text-left">
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
+          aria-label="Close review dialog"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 tracking-wider uppercase">
-          <Sparkles className="w-4 h-4 text-emerald-600" />
-          <span>{isViewOnly ? 'Submitted Traveller Review' : 'Verified Post-Trip Review'}</span>
+        <div className="pr-10">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 tracking-wider uppercase">
+            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{isViewOnly ? 'Submitted Traveller Review' : 'Verified Post-Trip Review'}</span>
+          </div>
+          <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 mt-1">
+            {isViewOnly ? 'Your Traveller Rating' : 'Rate Fellow Traveller'}
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            {isViewOnly
+              ? 'Here is the rating and feedback you previously submitted for this traveller.'
+              : 'Provide honest 1–5 star ratings across all six core categories. Written review is optional.'}
+          </p>
         </div>
-        <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-gray-900 mt-1">
-          {isViewOnly ? 'Your Traveller Rating' : 'Rate Fellow Traveller'}
-        </h3>
-        <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-          {isViewOnly
-            ? 'Here is the rating and feedback you previously submitted for this traveller.'
-            : 'Provide honest 1–5 star ratings across all six core categories. Written review is optional.'}
-        </p>
 
         {errorMsg && (
           <div className="mt-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -261,16 +265,16 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
                           : 'border-gray-200 hover:border-gray-300'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <Avatar
                           src={comp.companionAvatar}
                           name={comp.companionName}
                           size="sm"
                           className="w-7 h-7 shrink-0"
                         />
-                        <div>
-                          <p className="font-bold text-gray-900">{comp.companionName}</p>
-                          <p className="text-[10px] text-gray-500">Trip: {comp.tripName}</p>
+                        <div className="min-w-0">
+                          <p className="font-bold text-gray-900 truncate">{comp.companionName}</p>
+                          <p className="text-[10px] text-gray-500 truncate">Trip: {comp.tripName}</p>
                         </div>
                       </div>
 
@@ -286,19 +290,19 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
                 })}
               </div>
             ) : selectedCompanion ? (
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <Avatar
                     src={selectedCompanion.companionAvatar}
                     name={selectedCompanion.companionName}
                     size="md"
-                    className="w-11 h-11 border-2 border-emerald-300 shrink-0"
+                    className="w-10 h-10 sm:w-11 sm:h-11 border-2 border-emerald-300 shrink-0"
                   />
-                  <div>
-                    <h4 className="font-bold text-sm text-gray-900">
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm text-gray-900 truncate">
                       {selectedCompanion.companionName}
                     </h4>
-                    <p className="text-xs text-emerald-800">
+                    <p className="text-xs text-emerald-800 truncate">
                       Trip: <span className="font-semibold">{selectedCompanion.tripName}</span>
                     </p>
                   </div>
@@ -351,12 +355,12 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
               {categoriesConfig.map((cat, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-white hover:border-gray-200 transition"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-gray-100 bg-white hover:border-gray-200 transition"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <cat.icon className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div className="truncate">
-                      <span className="text-xs font-bold text-gray-900 block truncate">
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-gray-900 block break-words">
                         {idx + 1}. {cat.label}
                       </span>
                       <span className="text-[10px] text-gray-400 hidden sm:block">
@@ -365,17 +369,18 @@ export const SubmitReviewModal: React.FC<SubmitReviewModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 sm:gap-1 shrink-0 pl-6 sm:pl-0">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <button
                         key={s}
                         type="button"
                         disabled={isViewOnly}
                         onClick={() => cat.setVal(s)}
-                        className={`p-0.5 ${isViewOnly ? 'cursor-default' : 'cursor-pointer hover:scale-110'} transition-transform`}
+                        aria-label={`${s} stars for ${cat.label}`}
+                        className={`p-1.5 sm:p-0.5 ${isViewOnly ? 'cursor-default' : 'cursor-pointer hover:scale-110'} transition-transform`}
                       >
                         <Star
-                          className={`w-4 h-4 ${
+                          className={`w-5 h-5 sm:w-4 sm:h-4 ${
                             s <= cat.val ? 'fill-amber-400 text-amber-400' : 'text-gray-200'
                           }`}
                         />

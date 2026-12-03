@@ -25,26 +25,39 @@ export const Dropzone: React.FC<DropzoneProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadingRemaining, setUploadingRemaining] = useState(0);
   const [previews, setPreviews] = useState<string[]>(previewUrls);
+  const previewsRef = useRef<string[]>(previewUrls);
 
   useEffect(() => {
+    previewsRef.current = previewUrls;
     setPreviews(previewUrls);
   }, [previewUrls]);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const list = Array.from(files);
     setIsUploading(true);
+    setUploadingRemaining(list.length);
     try {
-      const uploaded = await Promise.all(
-        Array.from(files).map((file) => uploadMediaFile(file))
+      await Promise.all(
+        list.map(async (file) => {
+          try {
+            const url = await uploadMediaFile(file);
+            if (url) {
+              const base = previewsRef.current;
+              const updated = multiple ? (base.includes(url) ? base : [...base, url]) : [url];
+              previewsRef.current = updated;
+              setPreviews(updated);
+              onFilesSelected(updated);
+            }
+          } finally {
+            setUploadingRemaining((c) => Math.max(0, c - 1));
+          }
+        })
       );
-      const validUrls = uploaded.filter(Boolean);
-      if (validUrls.length > 0) {
-        const updated = multiple ? [...previews, ...validUrls] : validUrls;
-        setPreviews(updated);
-        onFilesSelected(updated);
-      }
     } finally {
+      setUploadingRemaining(0);
       setIsUploading(false);
     }
   };
@@ -91,7 +104,11 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           {isUploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <Camera className="w-6 h-6" />}
         </div>
         <p className="text-sm font-semibold text-text">
-          {isUploading ? 'Uploading photos...' : label}
+          {isUploading
+            ? uploadingRemaining > 1
+              ? `Uploading photos (${uploadingRemaining} remaining)...`
+              : 'Uploading photo...'
+            : label}
         </p>
         <p className="text-xs text-text-muted mt-1">{subtext}</p>
       </div>

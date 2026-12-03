@@ -374,17 +374,17 @@ export const CreateTripPage: React.FC = () => {
   const LANGUAGE_OPTIONS = ['Hindi', 'English', 'Tamil', 'Others'];
 
   return (
-    <div className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto py-4 sm:py-8 px-4 sm:px-6 lg:px-8 text-left">
+    <div className="w-full max-w-7xl 2xl:max-w-[1536px] mx-auto py-3 sm:py-8 px-3 sm:px-6 lg:px-8 text-left">
       {/* ========================================================================= */}
       {/* PAGE HERO HEADER (Matching Screen 1, 2, 3) */}
       {/* ========================================================================= */}
-      <div className="relative rounded-3xl border border-gray-200/90 bg-white p-6 sm:p-8 mb-6 sm:mb-8 shadow-xs overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="relative rounded-2xl sm:rounded-3xl border border-gray-200/90 bg-white p-4 sm:p-8 mb-4 sm:mb-8 shadow-xs overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
         {/* Left Text */}
         <div className="flex-1 text-left z-10">
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-gray-900 tracking-tight">
+          <h1 className="font-heading font-extrabold text-xl sm:text-3xl text-gray-900 tracking-tight">
             Create a Trip
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1.5 leading-relaxed max-w-md">
+          <p className="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-1.5 leading-relaxed max-w-md">
             {currentStep === 1 &&
               'Plan your next adventure and find travel buddies who share your vibe.'}
             {currentStep === 2 &&
@@ -394,8 +394,8 @@ export const CreateTripPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Right Panoramic Scenic Image Thumbnail */}
-        <div className="w-full md:w-56 h-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-gray-100">
+        {/* Right Panoramic Scenic Image Thumbnail (hidden on mobile to keep Step 1 form above the fold) */}
+        <div className="hidden md:block w-56 h-32 rounded-2xl overflow-hidden shrink-0 shadow-xs relative border border-gray-100">
           <SafeImage
             src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80"
             alt="Scenic mountain journey"
@@ -409,7 +409,7 @@ export const CreateTripPage: React.FC = () => {
       {/* ========================================================================= */}
       {/* STEPPER ROW (Matching Screen 1, 2, 3) */}
       {/* ========================================================================= */}
-      <div className="w-full max-w-2xl mx-auto flex items-center justify-between mb-8 sm:mb-10 px-2">
+      <div className="w-full max-w-2xl mx-auto flex items-center justify-between mb-5 sm:mb-10 px-1 sm:px-2">
         {/* Step 1 */}
         <button
           type="button"
@@ -431,8 +431,7 @@ export const CreateTripPage: React.FC = () => {
           >
             {currentStep > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : '1'}
           </span>
-          <span className="hidden min-[380px]:inline">Trip Basics</span>
-          <span className="min-[380px]:hidden">Basics</span>
+          <span className={currentStep === 1 ? 'inline' : 'hidden sm:inline'}>Trip Basics</span>
         </button>
 
         <div className="flex-1 h-0.5 mx-1.5 sm:mx-4 bg-gray-200 rounded-full overflow-hidden min-w-[12px]">
@@ -466,8 +465,7 @@ export const CreateTripPage: React.FC = () => {
           >
             {currentStep > 2 ? <Check className="w-3 h-3 stroke-[3]" /> : '2'}
           </span>
-          <span className="hidden min-[380px]:inline">Preferences</span>
-          <span className="min-[380px]:hidden">Vibe</span>
+          <span className={currentStep === 2 ? 'inline' : 'hidden sm:inline'}>Preferences</span>
         </button>
 
         <div className="flex-1 h-0.5 mx-1.5 sm:mx-4 bg-gray-200 rounded-full overflow-hidden min-w-[12px]">
@@ -497,15 +495,14 @@ export const CreateTripPage: React.FC = () => {
           >
             3
           </span>
-          <span className="hidden min-[380px]:inline">Final Details</span>
-          <span className="min-[380px]:hidden">Details</span>
+          <span className={currentStep === 3 ? 'inline' : 'hidden sm:inline'}>Final Details</span>
         </button>
       </div>
 
       {/* ========================================================================= */}
       {/* FORM CARD CONTAINER */}
       {/* ========================================================================= */}
-      <div className="w-full bg-white rounded-3xl border border-gray-200/90 shadow-card p-6 sm:p-10 transition-all duration-300">
+      <div className="w-full bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-card p-4 sm:p-10 transition-all duration-300">
         {/* ========================================================================= */}
         {/* SCREEN 1: STEP 1: TRIP BASICS */}
         {/* ========================================================================= */}
@@ -884,14 +881,14 @@ export const CreateTripPage: React.FC = () => {
                       key={item.label}
                       type="button"
                       onClick={() => toggleInterest(item.label)}
-                      className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer min-w-0 ${
                         isSelected
                           ? 'border-primary bg-primary text-white shadow-xs'
                           : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{item.label}</span>
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
                     </button>
                   );
                 })}
@@ -1101,7 +1098,7 @@ export const CreateTripPage: React.FC = () => {
                         e.stopPropagation();
                         handleRemovePhoto(idx);
                       }}
-                      className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/65 hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
                       title="Remove photo"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1275,22 +1272,22 @@ export const CreateTripPage: React.FC = () => {
             </div>
 
             {/* Bottom Actions — sticky on mobile */}
-            <div className="flex items-center justify-between pt-6 border-t border-gray-100 sticky bottom-0 bg-white py-4 -mx-6 sm:-mx-10 px-6 sm:px-10 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:shadow-none sm:static sm:py-0 sm:mx-0 sm:px-0 mt-6 sm:mt-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 sm:pt-6 border-t border-gray-100 sticky bottom-0 bg-white py-3.5 sm:py-0 -mx-4 sm:-mx-10 px-4 sm:px-10 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:shadow-none sm:static sm:mx-0 sm:px-0 mt-5 sm:mt-0">
               <button
                 type="button"
                 onClick={() => setCurrentStep(2)}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gray-600 hover:text-primary transition-colors cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gray-600 hover:text-primary transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px]"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
               </button>
 
-              <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 ml-auto">
                 <button
                   type="button"
                   disabled={isPublishing}
                   onClick={handleSaveDraft}
-                  className="px-4 sm:px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer min-h-[44px] disabled:opacity-50"
+                  className="px-3.5 sm:px-5 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px] disabled:opacity-50"
                 >
                   Save Draft
                 </button>
@@ -1298,7 +1295,7 @@ export const CreateTripPage: React.FC = () => {
                   type="button"
                   disabled={isPublishing}
                   onClick={handlePublishTrip}
-                  className="px-5 sm:px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer min-h-[44px] disabled:opacity-60 flex items-center gap-1.5"
+                  className="px-4 sm:px-7 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px] disabled:opacity-60 flex items-center gap-1.5"
                 >
                   {isPublishing ? (
                     <>

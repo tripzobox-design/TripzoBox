@@ -73,12 +73,13 @@ export class ApiError extends Error {
 
 async function request<T = any>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
+  const { timeoutMs, ...fetchOptions } = options;
   const token = localStorage.getItem('tripzobox_token');
-  const headers = new Headers(options.headers || {});
+  const headers = new Headers(fetchOptions.headers || {});
 
-  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+  if (!headers.has('Content-Type') && !(fetchOptions.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -91,12 +92,18 @@ async function request<T = any>(
   }
 
   const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const controller = typeof AbortController !== 'undefined' && timeoutMs ? new AbortController() : null;
+  const timeoutId =
+    controller && timeoutMs
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : undefined;
 
   try {
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers,
       credentials: 'include', // Includes HTTP-only cookies
+      ...(controller ? { signal: controller.signal } : {}),
     });
 
     const json = await response.json().catch(() => null);
@@ -111,9 +118,16 @@ async function request<T = any>(
     if (error instanceof ApiError) {
       throw error;
     }
+    if (error?.name === 'AbortError') {
+      throw new ApiError('Upload timed out due to a slow connection.', 408);
+    }
     // Network failure / server offline
     console.warn(`[API Client] Network call to ${endpoint} failed:`, error.message);
     throw new ApiError(error.message || 'Unable to connect to TripzoBox server', 503);
+  } finally {
+    if (timeoutId !== undefined) {
+      window.clearTimeout(timeoutId);
+    }
   }
 }
 
@@ -167,13 +181,14 @@ export const api = {
     });
   },
 
-  upload: async <T = any>(file: File, scope?: 'upload' | 'vault') => {
+  upload: async <T = any>(file: File, scope?: 'upload' | 'vault', timeoutMs = 18000) => {
     const formData = new FormData();
     formData.append('file', file);
     const endpoint = scope ? `/upload?scope=${encodeURIComponent(scope)}` : '/upload';
     return request<T>(endpoint, {
       method: 'POST',
       body: formData,
+      timeoutMs,
     });
   },
 };
@@ -802,13 +817,17 @@ export const safetyApi = {
   },
 
   shareTripWithEmergencyContact: async (data: {
-    tripId: string;
+    tripId?: string;
     contactPhone?: string;
     contactEmail?: string;
     shareLocationConsent?: boolean;
+    location?: { lat: number; lng: number };
   }) => {
     const res = await api.post('/safety/emergency-share', data);
-    return res.data;
+    return {
+      ...(res.data || {}),
+      message: res.message,
+    };
   },
 
   // Admin Moderation

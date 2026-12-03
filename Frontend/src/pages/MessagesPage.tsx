@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Send, Users, Compass, Search, ArrowLeft, Flag, ShieldAlert } from 'lucide-react';
 import { ChatThread } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { SafeImage } from '../components/common/SafeImage';
@@ -11,49 +13,87 @@ import { EmergencyAssistanceModal } from '../components/safety/EmergencyAssistan
 
 export const MessagesPage: React.FC = () => {
   const { user, isLoggedIn } = useAuth();
+  const { error: showError } = useToast();
+  const [searchParams] = useSearchParams();
+  const requestedTripId = searchParams.get('tripId');
   const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [isLoadingThreads, setIsLoadingThreads] = useState<boolean>(true);
   const [activeThreadId, setActiveThreadId] = useState<string>('');
   const [messageText, setMessageText] = useState('');
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState(Boolean(requestedTripId));
   const [threadQuery, setThreadQuery] = useState('');
 
   // Safety Modals
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [emergencyModalOpen, setEmergencyModalOpen] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  const loadThreads = useCallback(async (isInitial = false) => {
     if (!isLoggedIn) {
       setThreads([]);
       setActiveThreadId('');
+      setIsLoadingThreads(false);
+      return;
+    }
+    try {
+      const serverThreads = await messagesApi.getThreads();
+      if (!Array.isArray(serverThreads)) return;
+      setThreads(serverThreads);
+      setActiveThreadId((prev) => {
+        if (requestedTripId) {
+          const matched = serverThreads.find((t: any) => t.tripId === requestedTripId);
+          if (matched) return matched.id;
+        }
+        return serverThreads.some((t: any) => t.id === prev) ? prev : serverThreads[0]?.id || '';
+      });
+    } catch {
+      // Keep current threads on transient network error
+    } finally {
+      if (isInitial) setIsLoadingThreads(false);
+    }
+  }, [isLoggedIn, requestedTripId]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setThreads([]);
+      setActiveThreadId('');
+      setIsLoadingThreads(false);
       return;
     }
 
-    messagesApi
-      .getThreads()
-      .then((serverThreads) => {
-        if (!active || !Array.isArray(serverThreads)) return;
-        setThreads(serverThreads);
-        setActiveThreadId((prev) =>
-          serverThreads.some((t: any) => t.id === prev) ? prev : serverThreads[0]?.id || ''
-        );
-      })
-      .catch(() => {});
+    setIsLoadingThreads(true);
+    void loadThreads(true);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadThreads();
+      }
+    }, 5000);
+
+    const handleWake = () => {
+      if (document.visibilityState === 'visible') {
+        void loadThreads();
+      }
+    };
+    window.addEventListener('focus', handleWake);
+    document.addEventListener('visibilitychange', handleWake);
 
     return () => {
-      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleWake);
+      document.removeEventListener('visibilitychange', handleWake);
     };
-  }, [isLoggedIn, user?.id]);
+  }, [isLoggedIn, user?.id, loadThreads]);
 
   const activeThread = threads.find((t) => t.id === activeThreadId) || threads[0];
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim()) return;
+    if (!messageText.trim() || !activeThread?.tripId) return;
 
     const textToSend = messageText.trim();
+    const tempId = `temp_${Date.now()}`;
     const newMsg = {
-      id: Date.now().toString(),
+      id: tempId,
       senderName: user.name,
       avatarUrl: user.avatarUrl,
       isCurrentUser: true,
@@ -63,7 +103,7 @@ export const MessagesPage: React.FC = () => {
 
     setThreads((prev) =>
       prev.map((t) => {
-        if (t.id === activeThreadId) {
+        if (t.id === activeThread.id) {
           return {
             ...t,
             lastMessage: textToSend,
@@ -77,15 +117,24 @@ export const MessagesPage: React.FC = () => {
 
     setMessageText('');
 
-    if (activeThread?.tripId) {
-      messagesApi.sendMessage(activeThread.tripId, textToSend).catch((err) => {
-        console.warn('[MessagesPage] Failed to send message to backend:', err);
-      });
+    try {
+      await messagesApi.sendMessage(activeThread.tripId, textToSend);
+      void loadThreads();
+    } catch (err: any) {
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === activeThread.id
+            ? { ...t, messages: t.messages.filter((m) => m.id !== tempId) }
+            : t
+        )
+      );
+      setMessageText(textToSend);
+      showError(err?.response?.data?.message || err?.message || 'Failed to send message');
     }
   };
 
   return (
-    <div className={`flex flex-col gap-4 text-left w-full min-w-0 max-w-6xl mx-auto md:h-[calc(100dvh-160px)] md:min-h-[400px] ${mobileChatOpen ? 'h-[calc(100dvh-160px)] min-h-[400px]' : ''}`}>
+    <div className={`flex flex-col gap-3 sm:gap-4 text-left w-full min-w-0 max-w-6xl mx-auto md:h-[calc(100dvh-160px)] md:min-h-[400px] ${mobileChatOpen ? 'h-[calc(100dvh-148px)] min-h-[260px]' : ''}`}>
       <div>
         <h1 className="font-heading font-bold text-2xl text-text">
           Trip Messages
@@ -95,7 +144,12 @@ export const MessagesPage: React.FC = () => {
         </p>
       </div>
 
-      {threads.length === 0 || !activeThread ? (
+      {isLoadingThreads && threads.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-border shadow-card p-10 text-center space-y-3">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs sm:text-sm text-text-muted">Loading trip conversations...</p>
+        </div>
+      ) : threads.length === 0 || !activeThread ? (
         <div className="bg-white rounded-2xl border border-border shadow-card p-10 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-primary flex items-center justify-center mx-auto">
             <Compass className="w-6 h-6" />
@@ -142,11 +196,11 @@ export const MessagesPage: React.FC = () => {
                     className="w-11 h-11 rounded-xl object-cover shrink-0 border border-border"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-semibold text-xs sm:text-sm text-text truncate">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-semibold text-xs sm:text-sm text-text truncate min-w-0">
                         {thread.tripName}
                       </h4>
-                      <span className="text-[10px] text-text-subtle whitespace-nowrap">
+                      <span className="text-[10px] text-text-subtle whitespace-nowrap shrink-0">
                         {thread.time}
                       </span>
                     </div>
@@ -163,28 +217,28 @@ export const MessagesPage: React.FC = () => {
         {/* Right Pane: Active Thread Discussion */}
         <div className={`${mobileChatOpen ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 md:col-span-2 flex-col h-full bg-light-bg/50`}>
           {/* Thread Header */}
-          <div className="p-4 bg-white border-b border-border flex items-center justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <button type="button" aria-label="Back to conversations" onClick={() => setMobileChatOpen(false)} className="md:hidden p-2 -ml-2 shrink-0 rounded-lg hover:bg-light-bg"><ArrowLeft className="w-5 h-5" /></button>
+          <div className="p-3 sm:p-4 bg-white border-b border-border flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <button type="button" aria-label="Back to conversations" onClick={() => setMobileChatOpen(false)} className="md:hidden p-2 -ml-1.5 shrink-0 rounded-lg hover:bg-light-bg"><ArrowLeft className="w-5 h-5" /></button>
               <SafeImage
                 src={activeThread.coverImage}
                 alt={activeThread.tripName}
-                containerClassName="w-10 h-10 rounded-xl shrink-0"
-                className="w-10 h-10 rounded-xl object-cover border border-border"
+                containerClassName="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-border"
               />
-              <div>
-                <h3 className="font-heading font-bold text-sm sm:text-base text-text">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-heading font-bold text-sm sm:text-base text-text truncate">
                   {activeThread.tripName}
                 </h3>
-                <p className="text-xs text-text-muted flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-primary" />
-                  {activeThread.membersCount} trip members
+                <p className="text-xs text-text-muted flex items-center gap-1 truncate">
+                  <Users className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span className="truncate">{activeThread.membersCount} trip members</span>
                 </p>
               </div>
             </div>
 
             {/* Safety & Emergency Quick Actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setEmergencyModalOpen(true)}
