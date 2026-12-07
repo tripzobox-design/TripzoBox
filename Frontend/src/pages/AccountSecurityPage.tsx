@@ -249,10 +249,27 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
+  const DEFAULT_SECURITY_QUESTION = "What is your mother's name?";
+  const PRESET_SECURITY_QUESTIONS = [
+    "What is your mother's name?",
+    "What was the name of your first pet?",
+    "What city were you born in?",
+    "What was your first school?",
+  ];
+
   const [question, setQuestion] = useState(
-    user.securityQuestion || "What is your mother's name?"
+    user.securityQuestion || DEFAULT_SECURITY_QUESTION
   );
-  const [answer, setAnswer] = useState(user.securityAnswer || '');
+  const [answer, setAnswer] = useState('');
+  const [securityQuestionError, setSecurityQuestionError] = useState('');
+  const [isUpdatingSecurityQuestion, setIsUpdatingSecurityQuestion] = useState(false);
+
+  const openRecoveryQuestionModal = () => {
+    setQuestion(user.securityQuestion || DEFAULT_SECURITY_QUESTION);
+    setAnswer('');
+    setSecurityQuestionError('');
+    setModalType('recovery-question');
+  };
 
   // Edit Profile modal state
   const [editName, setEditName] = useState(user.name);
@@ -405,11 +422,36 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
     }
   };
 
-  const handleUpdateSecurityQuestion = (e: React.FormEvent) => {
+  const handleUpdateSecurityQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({ securityQuestion: question, securityAnswer: answer });
-    success('Recovery security question updated!', 'Settings Saved');
-    setModalType(null);
+    if (isUpdatingSecurityQuestion) return;
+
+    const trimmedQuestion = question.trim();
+    const trimmedAnswer = answer.trim();
+    if (trimmedQuestion.length < 5) {
+      setSecurityQuestionError('Please select a valid security question.');
+      return;
+    }
+    if (trimmedAnswer.length < 2) {
+      setSecurityQuestionError('Secret answer must be at least 2 characters long.');
+      return;
+    }
+
+    setSecurityQuestionError('');
+    setIsUpdatingSecurityQuestion(true);
+    try {
+      const result = await authApi.setSecurityQuestion(trimmedQuestion, trimmedAnswer);
+      await refreshUser(result?.user);
+      setAnswer('');
+      success('Recovery security question updated!', 'Settings Saved');
+      setModalType(null);
+    } catch (err: any) {
+      setSecurityQuestionError(
+        err?.message || 'Failed to save security question. Please try again.'
+      );
+    } finally {
+      setIsUpdatingSecurityQuestion(false);
+    }
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -711,7 +753,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setModalType('recovery-question')}
+                    onClick={openRecoveryQuestionModal}
                     className="self-start sm:self-center py-1.5 px-2.5 -ml-2.5 sm:p-0 sm:ml-0 rounded-lg hover:bg-emerald-50 sm:hover:bg-transparent text-xs font-semibold text-primary hover:text-primary-hover hover:underline cursor-pointer shrink-0"
                   >
                     {user.securityQuestion ? 'Edit' : 'Set up'}
@@ -1845,10 +1887,14 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                   onChange={(e) => setQuestion(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 text-xs sm:text-sm outline-none bg-white"
                 >
-                  <option value="What is your mother's name?">What is your mother's name?</option>
-                  <option value="What was the name of your first pet?">What was the name of your first pet?</option>
-                  <option value="What city were you born in?">What city were you born in?</option>
-                  <option value="What was your first school?">What was your first school?</option>
+                  {question && !PRESET_SECURITY_QUESTIONS.includes(question) && (
+                    <option value={question}>{question}</option>
+                  )}
+                  {PRESET_SECURITY_QUESTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -1856,25 +1902,45 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                 <input
                   type="text"
                   value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
+                  onChange={(e) => {
+                    setAnswer(e.target.value);
+                    if (securityQuestionError) setSecurityQuestionError('');
+                  }}
                   required
-                  placeholder="Your secret answer"
+                  placeholder={
+                    user.securityQuestion ? 'Enter new secret answer' : 'Your secret answer'
+                  }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm outline-none"
                 />
               </div>
+              {securityQuestionError && (
+                <p className="text-xs text-red-600 font-medium">{securityQuestionError}</p>
+              )}
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setModalType(null)}
-                  className="px-4 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  onClick={() => {
+                    setSecurityQuestionError('');
+                    setModalType(null);
+                  }}
+                  disabled={isUpdatingSecurityQuestion}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-60"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-xs cursor-pointer"
+                  disabled={isUpdatingSecurityQuestion}
+                  className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-xs cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5"
                 >
-                  Save Question
+                  {isUpdatingSecurityQuestion ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    'Save Question'
+                  )}
                 </button>
               </div>
             </form>

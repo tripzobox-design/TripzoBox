@@ -1,26 +1,28 @@
 import { confirmAction } from '../../lib/confirmAction';
-import React, { useEffect, useRef, useState } from 'react';
-import { Download, FileText, Globe, Upload, WifiOff } from 'lucide-react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { Download, FileText, Globe, Loader2, Upload, WifiOff } from 'lucide-react';
 import { VaultDocument } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useVault } from '../../context/VaultContext';
 import { resolveImageUrl } from '../../lib/media';
-import { loadVaultFile, validateVaultFile } from '../../lib/vaultFiles';
+import {
+  buildVaultDownloadFilename,
+  inferVaultMimeType,
+  loadVaultFile,
+  triggerBlobDownload,
+  validateVaultFile,
+} from '../../lib/vaultFiles';
 import { formatVaultDateDisplay } from '../../lib/vaultDates';
 import { SafeImage } from '../common/SafeImage';
 import { Button } from '../ui/Button';
 
+const PdfCanvasViewer = React.lazy(() =>
+  import('./PdfCanvasViewer').then((mod) => ({ default: mod.PdfCanvasViewer }))
+);
+
 const resolveOnlineFileUrl = (rawUrl?: string): string | null => {
   const resolved = resolveImageUrl(rawUrl);
   return resolved || null;
-};
-
-const inferMimeFromDoc = (doc: VaultDocument, url: string): string => {
-  if (doc.fileMime) return doc.fileMime;
-  if (url.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(url) || /\.pdf$/i.test(doc.fileName || '')) {
-    return 'application/pdf';
-  }
-  return 'image/jpeg';
 };
 
 export interface VaultFileViewerProps {
@@ -42,8 +44,10 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
     type: string;
     name: string;
     mode: 'offline' | 'online';
+    blob?: Blob;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -60,35 +64,49 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
           const stored = await loadVaultFile(document.fileKey).catch(() => undefined);
           if (stored && active) {
             objectUrl = URL.createObjectURL(stored.blob);
+            const resolvedMime =
+              stored.type ||
+              inferVaultMimeType(document, stored.name || document.fileName || document.name);
             setSource({
               url: objectUrl,
-              type: stored.type || 'image/jpeg',
-              name: stored.name || document.fileName || document.name,
+              type: resolvedMime,
+              name: buildVaultDownloadFilename(
+                { ...document, fileName: stored.name || document.fileName },
+                resolvedMime
+              ),
               mode: 'offline',
+              blob: stored.blob,
             });
             return;
           }
         }
 
         // 2. Fallback / Online viewing: check remote backend fileUrl (or fallback thumbnailUrl)
-        const remoteUrl = resolveOnlineFileUrl(document.fileUrl) || resolveOnlineFileUrl(document.thumbnailUrl);
+        const remoteUrl =
+          resolveOnlineFileUrl(document.fileUrl) || resolveOnlineFileUrl(document.thumbnailUrl);
         if (remoteUrl && active) {
           if (remoteUrl.startsWith('data:') || remoteUrl.startsWith('blob:')) {
             const blob = await (await fetch(remoteUrl)).blob();
             objectUrl = URL.createObjectURL(blob);
+            const resolvedMime =
+              blob.type && blob.type !== 'application/octet-stream'
+                ? blob.type
+                : inferVaultMimeType(document, remoteUrl);
             if (active) {
               setSource({
                 url: objectUrl,
-                type: blob.type || document.fileMime || 'image/jpeg',
-                name: document.fileName || document.name,
+                type: resolvedMime,
+                name: buildVaultDownloadFilename(document, resolvedMime),
                 mode: 'online',
+                blob,
               });
             }
           } else {
+            const resolvedMime = inferVaultMimeType(document, remoteUrl);
             setSource({
               url: remoteUrl,
-              type: inferMimeFromDoc(document, remoteUrl),
-              name: document.fileName || document.name,
+              type: resolvedMime,
+              name: buildVaultDownloadFilename(document, resolvedMime),
               mode: 'online',
             });
           }
@@ -106,13 +124,56 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [document.id, document.fileKey, document.fileUrl, document.thumbnailUrl, document.fileName, document.fileMime, user.id, readOnly]);
+  }, [
+    document.id,
+    document.fileKey,
+    document.fileUrl,
+    document.thumbnailUrl,
+    document.fileName,
+    document.fileMime,
+    document.name,
+    user.id,
+    readOnly,
+  ]);
+
+  const handleDownload = async () => {
+    if (!source || !allowDownload || downloading) return;
+    setDownloading(true);
+    setMessage('');
+    try {
+      if (source.blob) {
+        triggerBlobDownload(source.blob, source.name);
+        return;
+      }
+      const res = await fetch(source.url);
+      if (!res.ok) {
+        throw new Error(`Unable to download file (${res.status}).`);
+      }
+      const fetchedBlob = await res.blob();
+      const headerMime = (res.headers.get('content-type') || '').split(';')[0].trim();
+      const mime =
+        fetchedBlob.type && fetchedBlob.type !== 'application/octet-stream'
+          ? fetchedBlob.type
+          : headerMime || source.type;
+      const typedBlob =
+        fetchedBlob.type === mime ? fetchedBlob : new Blob([fetchedBlob], { type: mime });
+      triggerBlobDownload(typedBlob, buildVaultDownloadFilename(document, mime));
+    } catch {
+      // Fallback: open direct file URL if fetch blob download fails
+      window.open(source.url, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || readOnly) return;
-    if ((document.fileKey || document.fileUrl) && !(await confirmAction('replace', 'the original for ' + document.name))) {
+    if (
+      (document.fileKey || document.fileUrl) &&
+      !(await confirmAction('replace', 'the original for ' + document.name))
+    ) {
       return;
     }
     setMessage('');
@@ -132,7 +193,10 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
   return (
     <div className="space-y-4">
       {/* Document Summary Metadata */}
-      {(document.referenceNumber || document.validTill || document.issuingCountry || (document.details && Object.keys(document.details).length > 0)) && (
+      {(document.referenceNumber ||
+        document.validTill ||
+        document.issuingCountry ||
+        (document.details && Object.keys(document.details).length > 0)) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-left">
           {document.issuingCountry && (
             <div>
@@ -147,13 +211,17 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
           {document.referenceNumber && (
             <div>
               <span className="text-gray-400 block">Document Reference / Number</span>
-              <span className="font-semibold text-gray-900 font-mono">{document.referenceNumber}</span>
+              <span className="font-semibold text-gray-900 font-mono">
+                {document.referenceNumber}
+              </span>
             </div>
           )}
           {document.validTill && (
             <div>
               <span className="text-gray-400 block">Validity / Expiry</span>
-              <span className="font-semibold text-gray-900">{formatVaultDateDisplay(document.validTill)}</span>
+              <span className="font-semibold text-gray-900">
+                {formatVaultDateDisplay(document.validTill)}
+              </span>
             </div>
           )}
           {document.details?.idSubType && (
@@ -169,38 +237,59 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
 
       {source ? (
         <>
-          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-primary">
-            {source.mode === 'offline' ? (
-              <span className="inline-flex items-center gap-1.5">
-                <WifiOff className="w-4 h-4" />
-                Saved on this device · Available offline
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <Globe className="w-4 h-4" />
-                Available online via TripzoBox Vault
-              </span>
-            )}
-            {document.fileUrl && source.mode === 'offline' && (
-              <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                <Globe className="w-4 h-4" />
-                Synced online
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs font-semibold text-primary">
+            <div className="flex flex-wrap items-center gap-3">
+              {source.mode === 'offline' ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <WifiOff className="w-4 h-4" />
+                  Saved on this device · Available offline
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="w-4 h-4" />
+                  Available online via TripzoBox Vault
+                </span>
+              )}
+              {document.fileUrl && source.mode === 'offline' && (
+                <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                  <Globe className="w-4 h-4" />
+                  Synced online
+                </span>
+              )}
+            </div>
+
+            {allowDownload && (
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={downloading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover cursor-pointer disabled:opacity-60"
+              >
+                {downloading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>{downloading ? 'Downloading...' : 'Download'}</span>
+              </button>
             )}
           </div>
 
           {source.type === 'application/pdf' ? (
-            <object
-              data={source.url}
-              type="application/pdf"
-              aria-label={`Document PDF: ${document.name}`}
-              className="w-full h-[55dvh] min-h-[280px] rounded-xl border border-border"
+            <Suspense
+              fallback={
+                <div className="rounded-xl border border-border bg-gray-50 p-10 text-center text-xs text-gray-500 flex flex-col items-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  <span>Loading PDF viewer...</span>
+                </div>
+              }
             >
-              <p className="p-4 text-sm text-text-muted">
-                Your browser cannot embed this PDF inline.
-                {allowDownload && ' Use Download original below to open it.'}
-              </p>
-            </object>
+              <PdfCanvasViewer
+                url={source.url}
+                fileName={source.name}
+                allowDownload={allowDownload}
+              />
+            </Suspense>
           ) : (
             <SafeImage
               key={source.url}
@@ -217,16 +306,19 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
           )}
 
           {allowDownload && (
-            <a
-              href={source.url}
-              download={source.name}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover"
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover cursor-pointer disabled:opacity-60"
             >
-              <Download className="w-4 h-4" />
-              Download document
-            </a>
+              {downloading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              <span>{downloading ? 'Downloading...' : 'Download document'}</span>
+            </button>
           )}
         </>
       ) : (

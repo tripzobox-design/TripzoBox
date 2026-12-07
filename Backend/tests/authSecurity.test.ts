@@ -959,4 +959,54 @@ describe('Regression – Existing auth flows still work after all fixes', () => 
     const meAfterLogout = await request(app).get('/api/v1/auth/me');
     expect(meAfterLogout.status).toBe(401);
   });
+
+  it('POST /security-question persists securityQuestion, omits securityAnswer, survives GET /me, and works for recovery', async () => {
+    const { user, token } = await createVerifiedUser({ password });
+    createdUserIds.push(user.id);
+
+    const unauthRes = await request(app)
+      .post('/api/v1/auth/security-question')
+      .send({ question: 'What city were you born in?', answer: 'Chennai' });
+    expect(unauthRes.status).toBe(401);
+
+    const blankAnswerRes = await request(app)
+      .post('/api/v1/auth/security-question')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ question: 'What city were you born in?', answer: '   ' });
+    expect(blankAnswerRes.status).toBe(400);
+
+    const saveRes = await request(app)
+      .post('/api/v1/auth/security-question')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ question: 'What city were you born in?', answer: '  Chennai  ' });
+
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body?.data?.securityQuestion).toBe('What city were you born in?');
+    expect(saveRes.body?.data?.user?.securityQuestion).toBe('What city were you born in?');
+    expect(saveRes.body?.data?.user?.securityAnswer).toBeUndefined();
+
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body?.data?.user?.securityQuestion).toBe('What city were you born in?');
+    expect(meRes.body?.data?.user?.securityAnswer).toBeUndefined();
+
+    const fetchQuestionRes = await request(app)
+      .post('/api/v1/auth/forgot-password/request')
+      .send({ emailOrPhone: user.email, method: 'security-question' });
+    expect(fetchQuestionRes.status).toBe(200);
+    expect(fetchQuestionRes.body?.data?.question).toBe('What city were you born in?');
+
+    const verifyAnswerRes = await request(app)
+      .post('/api/v1/auth/forgot-password/request')
+      .send({
+        emailOrPhone: user.email,
+        method: 'security-question',
+        securityAnswer: 'chennai',
+      });
+    expect(verifyAnswerRes.status).toBe(200);
+    expect(verifyAnswerRes.body?.data?.verified).toBe(true);
+    expect(typeof verifyAnswerRes.body?.data?.resetToken).toBe('string');
+  });
 });

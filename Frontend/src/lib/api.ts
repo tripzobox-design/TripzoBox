@@ -51,12 +51,47 @@ export const getGoogleAuthOrigin = (): string => {
   return getBackendOrigin();
 };
 
-export type BackendConnectionState = 'idle' | 'waking' | 'offline' | 'device-offline';
+export type BackendConnectionState =
+  | 'connecting'
+  | 'waking'
+  | 'connected'
+  | 'interrupted'
+  | 'unavailable';
+
+const RECOVERY_STATES = new Set<BackendConnectionState>(['waking', 'interrupted', 'unavailable']);
 let currentConnectionState: BackendConnectionState =
-  typeof navigator !== 'undefined' && navigator.onLine === false ? 'device-offline' : 'idle';
+  typeof navigator !== 'undefined' && navigator.onLine === false ? 'interrupted' : 'connected';
+let lastConfirmedHealthyAt = 0;
+let lastHealthCheckAt = 0;
+let isPageUnloading = false;
+let nextRequestSeq = 1;
+const activeStartupTimers = new Map<number, { connectingId?: number; wakingId?: number }>();
 const connectionListeners = new Set<(state: BackendConnectionState) => void>();
 const reconnectedListeners = new Set<() => void>();
 const unauthorizedListeners = new Set<() => void>();
+
+export const getBackendConnectionState = (): BackendConnectionState => currentConnectionState;
+
+const getHealthCheckUrl = (): string => `${BASE_URL}/health`;
+
+const hasRecentlyResponded = (): boolean =>
+  lastConfirmedHealthyAt > 0 && Date.now() - lastConfirmedHealthyAt < 10 * 60 * 1000;
+
+const clearRequestStartupTimers = (reqSeq: number) => {
+  const entry = activeStartupTimers.get(reqSeq);
+  if (!entry) return;
+  if (typeof window !== 'undefined') {
+    if (entry.connectingId !== undefined) window.clearTimeout(entry.connectingId);
+    if (entry.wakingId !== undefined) window.clearTimeout(entry.wakingId);
+  }
+  activeStartupTimers.delete(reqSeq);
+};
+
+const clearAllStartupTimers = () => {
+  for (const seq of Array.from(activeStartupTimers.keys())) {
+    clearRequestStartupTimers(seq);
+  }
+};
 
 export const subscribeBackendConnection = (
   listener: (state: BackendConnectionState) => void
@@ -87,7 +122,7 @@ const notifyConnectionState = (next: BackendConnectionState) => {
   const previous = currentConnectionState;
   currentConnectionState = next;
   connectionListeners.forEach((fn) => fn(next));
-  if (previous !== 'idle' && next === 'idle') {
+  if (RECOVERY_STATES.has(previous) && next === 'connected') {
     reconnectedListeners.forEach((fn) => {
       try {
         fn();
@@ -96,86 +131,219 @@ const notifyConnectionState = (next: BackendConnectionState) => {
   }
 };
 
+const markBackendConnected = () => {
+  lastConfirmedHealthyAt = Date.now();
+  clearAllStartupTimers();
+  notifyConnectionState('connected');
+};
+
+const parseHealthReadiness = async (
+  res: Response
+): Promise<{ ready: boolean; waking: boolean }> => {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    return { ready: false, waking: res.status >= 502 && res.status <= 504 };
+  }
+  const json = await res.json().catch(() => null);
+  const ready = Boolean(res.ok && json?.success === true && json?.data?.ready === true);
+  const waking = res.status === 502 || res.status === 504 || (res.status === 503 && json?.data?.database === 'connecting');
+  return { ready, waking };
+};
+
 if (typeof window !== 'undefined') {
   window.addEventListener('offline', () => {
-    notifyConnectionState('device-offline');
+    clearAllStartupTimers();
+    notifyConnectionState('interrupted');
   });
   window.addEventListener('online', () => {
-    notifyConnectionState('waking');
+    isPageUnloading = false;
+    notifyConnectionState('connecting');
     void retryBackendConnection();
+  });
+  window.addEventListener('pagehide', () => {
+    isPageUnloading = true;
+    clearAllStartupTimers();
+  });
+  window.addEventListener('beforeunload', () => {
+    isPageUnloading = true;
+    clearAllStartupTimers();
+  });
+  window.addEventListener('pageshow', () => {
+    isPageUnloading = false;
   });
 }
 
 let lastWarmupAt = 0;
 
 /**
- * Trigger a single non-blocking background wake-up ping to Render on entry so the
- * backend warms up before user interactions without creating aggressive ping loops.
+ * Trigger a single non-blocking readiness check against /api/v1/health so Render wakes up
+ * cleanly on entry without creating repeated ping loops or trusting cached HTML responses.
  */
 export const warmBackend = (): void => {
   if (typeof window === 'undefined') return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    notifyConnectionState('device-offline');
+    notifyConnectionState('interrupted');
     return;
   }
   const now = Date.now();
   if (now - lastWarmupAt < 60_000) return;
   lastWarmupAt = now;
-  const origin = getBackendOrigin();
-  void fetch(`${origin}/health`, {
-    method: 'GET',
-    mode: origin === window.location.origin ? 'same-origin' : 'cors',
-    credentials: 'omit',
-    cache: 'no-store',
-  })
-    .then((res) => {
-      if (res.ok) notifyConnectionState('idle');
-    })
-    .catch(() => {});
+
+  const reqSeq = nextRequestSeq++;
+  if (!hasRecentlyResponded()) {
+    const connectingId = window.setTimeout(() => {
+      if (!hasRecentlyResponded() && currentConnectionState === 'connected') {
+        notifyConnectionState('connecting');
+      }
+    }, 800);
+    const wakingId = window.setTimeout(() => {
+      if (!hasRecentlyResponded()) {
+        notifyConnectionState('waking');
+      }
+    }, 2500);
+    activeStartupTimers.set(reqSeq, { connectingId, wakingId });
+  }
+
+  const healthUrl = getHealthCheckUrl();
+  const warmupDelays = [2000, 4000, 6000];
+  void (async () => {
+    try {
+      for (let attempt = 0; attempt <= warmupDelays.length; attempt++) {
+        if (hasRecentlyResponded()) {
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          notifyConnectionState('interrupted');
+          return;
+        }
+        const res = await fetch(healthUrl, {
+          method: 'GET',
+          mode: healthUrl.startsWith(window.location.origin) ? 'same-origin' : 'cors',
+          credentials: 'omit',
+          cache: 'no-store',
+        });
+        const { ready, waking } = await parseHealthReadiness(res);
+        lastHealthCheckAt = Date.now();
+        if (ready) {
+          markBackendConnected();
+          return;
+        }
+        if (waking && attempt < warmupDelays.length) {
+          notifyConnectionState('waking');
+          await delay(warmupDelays[attempt]);
+          continue;
+        }
+        if (!hasRecentlyResponded()) {
+          notifyConnectionState('unavailable');
+        }
+        return;
+      }
+    } catch {
+      if (!hasRecentlyResponded() && !isPageUnloading) {
+        notifyConnectionState(
+          typeof navigator !== 'undefined' && navigator.onLine === false ? 'interrupted' : 'unavailable'
+        );
+      }
+    } finally {
+      clearRequestStartupTimers(reqSeq);
+    }
+  })();
+};
+
+let activeHealthProbePromise: Promise<{ ready: boolean; waking: boolean }> | null = null;
+
+/**
+ * Coalesced health/readiness check used to confirm whether a failed request represents a true
+ * backend/database outage rather than an isolated endpoint or optional call error.
+ */
+const verifyBackendReadiness = async (force = false): Promise<{ ready: boolean; waking: boolean }> => {
+  if (typeof window === 'undefined') return { ready: false, waking: false };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ready: false, waking: false };
+  }
+  if (!force && lastConfirmedHealthyAt > 0 && Date.now() - lastHealthCheckAt < 4_000) {
+    return { ready: true, waking: false };
+  }
+  if (activeHealthProbePromise) return activeHealthProbePromise;
+
+  activeHealthProbePromise = (async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 15_000) : undefined;
+    try {
+      const healthUrl = getHealthCheckUrl();
+      const res = await fetch(healthUrl, {
+        method: 'GET',
+        mode: healthUrl.startsWith(window.location.origin) ? 'same-origin' : 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      lastHealthCheckAt = Date.now();
+      const status = await parseHealthReadiness(res);
+      if (status.ready) {
+        markBackendConnected();
+      }
+      return status;
+    } catch {
+      return { ready: false, waking: false };
+    } finally {
+      if (timer !== undefined) window.clearTimeout(timer);
+      activeHealthProbePromise = null;
+    }
+  })();
+
+  return activeHealthProbePromise;
 };
 
 let activeRetryPromise: Promise<boolean> | null = null;
 
 /**
- * Explicit user-initiated or online-recovery connectivity check with bounded timeout.
+ * Explicit user-initiated or online-recovery connectivity check with bounded retries & backoff.
  */
 export const retryBackendConnection = async (): Promise<boolean> => {
   if (typeof window === 'undefined') return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    notifyConnectionState('device-offline');
+    notifyConnectionState('interrupted');
     return false;
   }
   if (activeRetryPromise) return activeRetryPromise;
 
   activeRetryPromise = (async () => {
-    notifyConnectionState('waking');
-    const origin = getBackendOrigin();
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? window.setTimeout(() => controller.abort(), 30_000) : undefined;
-    try {
-      const res = await fetch(`${origin}/health`, {
-        method: 'GET',
-        mode: origin === window.location.origin ? 'same-origin' : 'cors',
-        credentials: 'omit',
-        cache: 'no-store',
-        ...(controller ? { signal: controller.signal } : {}),
-      });
-      if (res.ok) {
-        notifyConnectionState('idle');
+    notifyConnectionState('connecting');
+    const retryDelays = [1500, 3000];
+    const totalAttempts = retryDelays.length + 1;
+
+    for (let i = 0; i < totalAttempts; i++) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        notifyConnectionState('interrupted');
+        return false;
+      }
+
+      const slowTimer = window.setTimeout(() => {
+        notifyConnectionState('waking');
+      }, 1500);
+      const result = await verifyBackendReadiness(true);
+      window.clearTimeout(slowTimer);
+
+      if (result.ready) {
         return true;
       }
-      notifyConnectionState('offline');
-      return false;
-    } catch {
-      notifyConnectionState(
-        typeof navigator !== 'undefined' && navigator.onLine === false ? 'device-offline' : 'offline'
-      );
-      return false;
-    } finally {
-      if (timer !== undefined) window.clearTimeout(timer);
-      activeRetryPromise = null;
+
+      if (i < retryDelays.length && result.waking) {
+        notifyConnectionState('waking');
+        await delay(retryDelays[i]);
+        continue;
+      }
+      break;
     }
-  })();
+
+    notifyConnectionState(
+      typeof navigator !== 'undefined' && navigator.onLine === false ? 'interrupted' : 'unavailable'
+    );
+    return false;
+  })().finally(() => {
+    activeRetryPromise = null;
+  });
 
   return activeRetryPromise;
 };
@@ -183,25 +351,25 @@ export const retryBackendConnection = async (): Promise<boolean> => {
 let activeWakePromise: Promise<boolean> | null = null;
 
 /**
- * Waits for the backend `/health` endpoint to become ready during Render cold starts
+ * Waits for the backend `/api/v1/health` readiness endpoint during Render cold starts
  * using bounded jittered backoff before browser-level OAuth redirects leave the SPA.
  */
 export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<boolean> => {
   if (typeof window === 'undefined') return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    notifyConnectionState('device-offline');
+    notifyConnectionState('interrupted');
     return false;
   }
   if (activeWakePromise) return activeWakePromise;
 
   activeWakePromise = (async () => {
     const startedAt = Date.now();
-    const origin = getBackendOrigin();
+    const healthUrl = getHealthCheckUrl();
     let attempt = 0;
 
     while (Date.now() - startedAt < maxWaitMs) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        notifyConnectionState('device-offline');
+        notifyConnectionState('interrupted');
         return false;
       }
 
@@ -217,9 +385,9 @@ export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<bo
           : undefined;
 
       try {
-        const res = await fetch(`${origin}/health`, {
+        const res = await fetch(healthUrl, {
           method: 'GET',
-          mode: origin === window.location.origin ? 'same-origin' : 'cors',
+          mode: healthUrl.startsWith(window.location.origin) ? 'same-origin' : 'cors',
           credentials: 'omit',
           cache: 'no-store',
           ...(controller ? { signal: controller.signal } : {}),
@@ -227,8 +395,10 @@ export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<bo
         if (slowTimer !== undefined) window.clearTimeout(slowTimer);
         if (timer !== undefined) window.clearTimeout(timer);
 
-        if (res.ok) {
-          notifyConnectionState('idle');
+        const { ready } = await parseHealthReadiness(res);
+        lastHealthCheckAt = Date.now();
+        if (ready) {
+          markBackendConnected();
           return true;
         }
         notifyConnectionState('waking');
@@ -236,7 +406,7 @@ export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<bo
         if (slowTimer !== undefined) window.clearTimeout(slowTimer);
         if (timer !== undefined) window.clearTimeout(timer);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          notifyConnectionState('device-offline');
+          notifyConnectionState('interrupted');
           return false;
         }
         notifyConnectionState('waking');
@@ -248,7 +418,7 @@ export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<bo
       attempt += 1;
     }
 
-    notifyConnectionState('offline');
+    notifyConnectionState('unavailable');
     return false;
   })().finally(() => {
     activeWakePromise = null;
@@ -283,19 +453,21 @@ const getBackoffDelayMs = (attempt: number) => {
   return Math.min(7500, Math.max(800, base + jitter));
 };
 
+type ApiRequestOptions = RequestInit & { timeoutMs?: number; optional?: boolean };
+
 async function executeFetchWithTimeout<T = any>(
   endpoint: string,
-  options: RequestInit & { timeoutMs?: number },
+  options: ApiRequestOptions,
   attempt: number,
   startedAt: number
 ): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
-  const { timeoutMs = 45000, ...fetchOptions } = options;
+  const { timeoutMs = 45000, optional = false, ...fetchOptions } = options;
   const method = (fetchOptions.method || 'GET').toUpperCase();
   const isIdempotentGet = method === 'GET' || method === 'HEAD';
   const isSafeColdStartAuthPost = method === 'POST' && endpoint === '/auth/login';
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    notifyConnectionState('device-offline');
+    if (!optional) notifyConnectionState('interrupted');
     throw new ApiError('You appear to be offline. Check your internet connection.', 503);
   }
 
@@ -315,17 +487,31 @@ async function executeFetchWithTimeout<T = any>(
   }
 
   const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const reqSeq = nextRequestSeq++;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false;
   const timeoutId =
     controller && timeoutMs
-      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      ? window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
       : undefined;
 
-  // Surface a non-blocking "Waking server" hint only if a request takes > 2.5s (Render cold start)
-  const slowBannerTimer =
-    typeof window !== 'undefined'
-      ? window.setTimeout(() => notifyConnectionState('waking'), 2500)
-      : undefined;
+  // Only surface connecting/waking banner before backend has proven awake in this window
+  if (typeof window !== 'undefined' && !optional && !hasRecentlyResponded()) {
+    const connectingId = window.setTimeout(() => {
+      if (!hasRecentlyResponded() && currentConnectionState === 'connected') {
+        notifyConnectionState('connecting');
+      }
+    }, 800);
+    const wakingId = window.setTimeout(() => {
+      if (!hasRecentlyResponded()) {
+        notifyConnectionState('waking');
+      }
+    }, 2500);
+    activeStartupTimers.set(reqSeq, { connectingId, wakingId });
+  }
 
   const canRetryAgain = () =>
     (isIdempotentGet || isSafeColdStartAuthPost) &&
@@ -341,20 +527,28 @@ async function executeFetchWithTimeout<T = any>(
       ...(controller ? { signal: controller.signal } : {}),
     });
 
+    clearRequestStartupTimers(reqSeq);
+
     if (TRANSIENT_STATUS_CODES.has(response.status) && canRetryAgain()) {
-      notifyConnectionState('waking');
-      warmBackend();
+      if (!optional) {
+        notifyConnectionState('waking');
+      }
       await delay(getBackoffDelayMs(attempt));
       return executeFetchWithTimeout<T>(endpoint, options, attempt + 1, startedAt);
     }
 
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
     const json = await response.json().catch(() => null);
 
     if (!response.ok) {
-      if (response.status < 500) {
-        notifyConnectionState('idle');
-      } else if (TRANSIENT_STATUS_CODES.has(response.status)) {
-        notifyConnectionState('offline');
+      if (response.status < 500 || (response.status === 500 && contentType.includes('application/json'))) {
+        // Any 2xx-4xx (including 401/403/404) or Express JSON 500 means backend server IS awake
+        markBackendConnected();
+      } else if (!optional && TRANSIENT_STATUS_CODES.has(response.status)) {
+        const probe = await verifyBackendReadiness(true);
+        if (!probe.ready) {
+          notifyConnectionState(probe.waking ? 'waking' : 'unavailable');
+        }
       }
 
       if (
@@ -381,40 +575,50 @@ async function executeFetchWithTimeout<T = any>(
       throw new ApiError(errorMessage, response.status, json?.errors);
     }
 
-    notifyConnectionState('idle');
+    markBackendConnected();
     return json;
   } catch (error: any) {
+    clearRequestStartupTimers(reqSeq);
+
     if (error instanceof ApiError) {
       throw error;
     }
 
+    if (isPageUnloading) {
+      throw new ApiError('Request cancelled during navigation.', 499);
+    }
+
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      notifyConnectionState('device-offline');
+      if (!optional) notifyConnectionState('interrupted');
       throw new ApiError('You are offline. Check your internet connection and retry.', 503);
     }
 
-    const isAbort = error?.name === 'AbortError';
+    const isAbort = error?.name === 'AbortError' || timedOut;
     if (canRetryAgain() && !isAbort) {
-      notifyConnectionState('waking');
-      warmBackend();
+      if (!optional) {
+        notifyConnectionState('waking');
+      }
       await delay(getBackoffDelayMs(attempt));
       return executeFetchWithTimeout<T>(endpoint, options, attempt + 1, startedAt);
     }
 
+    if (!optional) {
+      const probe = await verifyBackendReadiness(true);
+      if (!probe.ready) {
+        notifyConnectionState(isAbort || probe.waking ? 'unavailable' : 'interrupted');
+      }
+    }
+
     if (isAbort) {
-      notifyConnectionState('offline');
       throw new ApiError(
         'Server is taking too long to respond (cloud instance may still be waking up). Please click Retry in a moment.',
         408
       );
     }
 
-    notifyConnectionState('offline');
     throw new ApiError(error?.message || 'Unable to connect to TripzoBox server', 503);
   } finally {
-    if (slowBannerTimer !== undefined) {
-      window.clearTimeout(slowBannerTimer);
-    }
+    clearRequestStartupTimers(reqSeq);
     if (timeoutId !== undefined) {
       window.clearTimeout(timeoutId);
     }
@@ -423,7 +627,7 @@ async function executeFetchWithTimeout<T = any>(
 
 async function request<T = any>(
   endpoint: string,
-  options: RequestInit & { timeoutMs?: number } = {}
+  options: ApiRequestOptions = {}
 ): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
   const method = (options.method || 'GET').toUpperCase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('tripzobox_token') || '' : '';
@@ -467,7 +671,11 @@ async function request<T = any>(
 }
 
 export const api = {
-  get: <T = any>(endpoint: string, params?: Record<string, any>) => {
+  get: <T = any>(
+    endpoint: string,
+    params?: Record<string, any>,
+    requestOptions?: { optional?: boolean; timeoutMs?: number }
+  ) => {
     let url = endpoint;
     if (params) {
       const searchParams = new URLSearchParams();
@@ -485,7 +693,7 @@ export const api = {
         url += (url.includes('?') ? '&' : '?') + queryString;
       }
     }
-    return request<T>(url, { method: 'GET' });
+    return request<T>(url, { method: 'GET', ...requestOptions });
   },
 
   post: <T = any>(endpoint: string, data?: any) => {
@@ -575,7 +783,8 @@ export const authApi = {
   },
 
   setSecurityQuestion: async (question: string, answer: string) => {
-    return api.post('/auth/security-question', { question, answer });
+    const res = await api.post('/auth/security-question', { question, answer });
+    return res.data;
   },
 
   requestReset: async (emailOrPhone: string, method: string = 'email', extra?: Record<string, any>) => {
@@ -886,7 +1095,7 @@ export const messagesApi = {
 // ============================================================================
 export const notificationsApi = {
   getNotifications: async () => {
-    const res = await api.get('/notifications');
+    const res = await api.get('/notifications', undefined, { optional: true });
     return res.data;
   },
 

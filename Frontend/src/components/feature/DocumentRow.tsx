@@ -7,6 +7,7 @@ import {
   Building,
   MoreVertical,
   Eye,
+  Download,
   Trash2,
   Share2,
   CheckCircle2,
@@ -20,6 +21,7 @@ import { formatVaultDateDisplay } from '../../lib/vaultDates';
 export interface DocumentRowProps {
   document: VaultDocument;
   onView: (doc: VaultDocument) => void;
+  onDownload?: (doc: VaultDocument) => void;
   onEdit?: (doc: VaultDocument) => void;
   onDelete: (id: string) => void;
   onShare: (doc: VaultDocument) => void;
@@ -29,6 +31,7 @@ export interface DocumentRowProps {
 export const DocumentRow: React.FC<DocumentRowProps> = ({
   document,
   onView,
+  onDownload,
   onEdit,
   onDelete,
   onShare,
@@ -56,6 +59,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
   };
 
   const isVerified = document.isVerified ?? true;
+  const hasDownloadableFile = Boolean(document.fileUrl || document.fileKey || document.thumbnailUrl);
 
   return (
     <div className="relative flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:p-4 bg-white rounded-2xl border border-gray-200/90 hover:border-emerald-500/40 hover:shadow-2xs transition-all duration-200 gap-3">
@@ -126,6 +130,19 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
             <Eye className="w-4 h-4" />
           </button>
 
+          {/* Download Icon Button */}
+          {onDownload && hasDownloadableFile && (
+            <button
+              type="button"
+              onClick={() => onDownload(document)}
+              className="p-2 sm:p-1.5 rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+              title="Download document"
+              aria-label="Download document"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          )}
+
           {/* Edit Icon Button */}
           <button
             type="button"
@@ -166,6 +183,19 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
                     <Eye className="w-3.5 h-3.5" />
                     <span>View Original</span>
                   </button>
+                  {onDownload && hasDownloadableFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onDownload(document);
+                      }}
+                      className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-gray-700 hover:bg-gray-50 hover:text-emerald-700 transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Original</span>
+                    </button>
+                  )}
                   {!isVerified && onVerify && (
                     <button
                       type="button"

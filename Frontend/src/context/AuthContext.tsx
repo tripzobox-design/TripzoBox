@@ -24,7 +24,7 @@ interface AuthContextType {
   logout: () => void;
   clearDeletedAccountSession: (deletedUserId?: string) => void;
   updateProfile: (updatedData: Partial<User>) => Promise<void> | void;
-  refreshUser: () => Promise<void>;
+  refreshUser: (fallbackUser?: User) => Promise<void>;
 }
 
 const sanitizeUser = (u: User): User => {
@@ -321,7 +321,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const refreshUser = async () => {
+  const refreshUser = async (fallbackUser?: User) => {
+    if (fallbackUser) {
+      const sanitizedFallback = sanitizeUser(fallbackUser);
+      setUser(sanitizedFallback);
+      safeStorage.setJSON('tripzobox_user', sanitizedFallback);
+    }
     try {
       const serverUser = await authApi.getMe();
       if (serverUser) {

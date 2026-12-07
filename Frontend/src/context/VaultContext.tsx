@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { VaultDocument, EmergencyContact, SharedAccessRecord, SharedWithMeItem, TrustedContact } from '../types';
 import { useAuth } from './AuthContext';
 import { saveVaultFile, deleteVaultFile, validateVaultFile } from '../lib/vaultFiles';
-import { vaultApi, subscribeBackendReconnected } from '../lib/api';
+import { ApiError, vaultApi, subscribeBackendReconnected } from '../lib/api';
 import { safeStorage } from '../lib/storage';
 import {
   OfflineEmergencyMetadata,
@@ -435,8 +435,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const uploadRes = await vaultApi.uploadFile(file, 'vault');
       if (uploadRes?.url) uploadedFileUrl = uploadRes.url;
-    } catch {
-      // Device offline — IndexedDB offline cache still works
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode >= 400 && err.statusCode < 500 && err.statusCode !== 408) {
+        throw err;
+      }
+      // Device offline or backend waking — IndexedDB offline cache still works
     }
 
     const fileUpdates: Partial<VaultDocument> = {
@@ -473,7 +476,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const uploadRes = await vaultApi.uploadFile(file, 'vault');
       if (uploadRes?.url) uploadedFileUrl = uploadRes.url;
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode >= 400 && err.statusCode < 500 && err.statusCode !== 408) {
+        throw err;
+      }
       // Offline cache preserved
     }
 

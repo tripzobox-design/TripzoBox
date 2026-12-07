@@ -60,7 +60,7 @@ import {
 } from '../types';
 import { confirmAction } from '../lib/confirmAction';
 import { ApiError, vaultApi } from '../lib/api';
-import { validateVaultFile } from '../lib/vaultFiles';
+import { downloadVaultDocument, validateVaultFile } from '../lib/vaultFiles';
 import { optimizeImageForUpload, readFileAsDataUrl } from '../lib/media';
 import {
   isLifetimeVaultDate,
@@ -733,6 +733,21 @@ export const TravelVaultPage: React.FC = () => {
       toastError(err?.message || 'Unable to share document with selected contact(s).');
     } finally {
       setShareBusy(false);
+    }
+  };
+
+  const handleDownloadDocument = async (
+    doc: Pick<
+      VaultDocument,
+      'id' | 'name' | 'fileKey' | 'fileUrl' | 'thumbnailUrl' | 'fileName' | 'fileMime'
+    >,
+    ownerUserId?: string
+  ) => {
+    try {
+      const savedAs = await downloadVaultDocument(doc, ownerUserId ?? user.id);
+      success(`Downloaded ${savedAs}`);
+    } catch (err: any) {
+      toastError(err?.message || 'Unable to download this document right now.');
     }
   };
 
@@ -1443,9 +1458,11 @@ export const TravelVaultPage: React.FC = () => {
                       key={doc.id}
                       document={doc}
                       onView={(item) => {
+                        setViewerSharedItem(null);
                         setSelectedDocForViewer(item);
                         setIsViewerOpen(true);
                       }}
+                      onDownload={(item) => void handleDownloadDocument(item, user.id)}
                       onShare={(item) => handleOpenShare(item)}
                       onDelete={async (id) => {
                         if (
@@ -2091,9 +2108,11 @@ export const TravelVaultPage: React.FC = () => {
                     key={doc.id}
                     document={doc}
                     onView={(item) => {
+                      setViewerSharedItem(null);
                       setSelectedDocForViewer(item);
                       setIsViewerOpen(true);
                     }}
+                    onDownload={(item) => void handleDownloadDocument(item, user.id)}
                     onEdit={(item) => {
                       setEditingDoc(item);
                       setSelectedCategory(inferCategoryFromDoc(item));
@@ -2447,48 +2466,80 @@ export const TravelVaultPage: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {sharedAccessRecords.length > 0 ? (
-                        sharedAccessRecords.map((record) => (
-                          <tr key={record.id} className="hover:bg-gray-50/60 transition-colors">
-                            <td className="px-5 py-3.5 font-medium text-gray-900 flex items-center gap-2.5">
-                              <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
-                              <span>{record.documentName}</span>
-                            </td>
-                            <td className="px-5 py-3.5 text-gray-700">
-                              {record.sharedWithName}
-                              {record.sharedWithUsername && (
-                                <span className="text-[11px] text-gray-400 ml-1">
-                                  @{record.sharedWithUsername}
+                        sharedAccessRecords.map((record) => {
+                          const ownerDoc = documents.find((d) => d.id === record.documentId);
+                          const ownerHasFile = Boolean(
+                            ownerDoc?.fileUrl || ownerDoc?.fileKey || ownerDoc?.thumbnailUrl
+                          );
+                          return (
+                            <tr key={record.id} className="hover:bg-gray-50/60 transition-colors">
+                              <td className="px-5 py-3.5 font-medium text-gray-900 flex items-center gap-2.5">
+                                <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
+                                <span>{record.documentName}</span>
+                              </td>
+                              <td className="px-5 py-3.5 text-gray-700">
+                                {record.sharedWithName}
+                                {record.sharedWithUsername && (
+                                  <span className="text-[11px] text-gray-400 ml-1">
+                                    @{record.sharedWithUsername}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                                  <Eye className="w-3 h-3 text-emerald-600" />
+                                  <span>{record.permission}</span>
                                 </span>
-                              )}
-                            </td>
-                            <td className="px-5 py-3.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                <Eye className="w-3 h-3 text-emerald-600" />
-                                <span>{record.permission}</span>
-                              </span>
-                            </td>
-                            <td className="px-5 py-3.5 text-gray-500">{record.expires}</td>
-                            <td className="px-5 py-3.5 text-right">
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (
-                                    !(await confirmAction(
-                                      'delete',
-                                      `access for ${record.sharedWithName}`
-                                    ))
-                                  )
-                                    return;
-                                  revokeSharedAccess(record.id);
-                                  success(`Revoked access for ${record.sharedWithName}.`);
-                                }}
-                                className="text-red-500 hover:text-red-700 font-semibold text-xs cursor-pointer"
-                              >
-                                Revoke
-                              </button>
-                            </td>
-                          </tr>
-                        ))
+                              </td>
+                              <td className="px-5 py-3.5 text-gray-500">{record.expires}</td>
+                              <td className="px-5 py-3.5 text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  {ownerDoc && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setViewerSharedItem(null);
+                                        setSelectedDocForViewer(ownerDoc);
+                                        setIsViewerOpen(true);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-emerald-700 font-semibold text-xs cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>View</span>
+                                    </button>
+                                  )}
+                                  {ownerDoc && ownerHasFile && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDownloadDocument(ownerDoc, user.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary text-white hover:bg-primary-hover font-semibold text-xs cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                      <span>Download</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (
+                                        !(await confirmAction(
+                                          'delete',
+                                          `access for ${record.sharedWithName}`
+                                        ))
+                                      )
+                                        return;
+                                      revokeSharedAccess(record.id);
+                                      success(`Revoked access for ${record.sharedWithName}.`);
+                                    }}
+                                    className="text-red-500 hover:text-red-700 font-semibold text-xs cursor-pointer px-1.5 py-1"
+                                  >
+                                    Revoke
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
                       ) : (
                         <tr>
                           <td colSpan={5} className="px-5 py-8 text-center text-xs text-gray-500">
@@ -2544,18 +2595,31 @@ export const TravelVaultPage: React.FC = () => {
                             </td>
                             <td className="px-5 py-3.5 text-gray-500">{item.expires}</td>
                             <td className="px-5 py-3.5 text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setViewerSharedItem(item);
-                                  setSelectedDocForViewer(item.document);
-                                  setIsViewerOpen(true);
-                                }}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>View Online</span>
-                              </button>
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setViewerSharedItem(item);
+                                    setSelectedDocForViewer(item.document);
+                                    setIsViewerOpen(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View Online</span>
+                                </button>
+                                {item.permission === 'View • Download' &&
+                                  (item.document.fileUrl || item.document.thumbnailUrl) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDownloadDocument(item.document, '')}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-emerald-700 text-xs font-semibold cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                      <span>Download</span>
+                                    </button>
+                                  )}
+                              </div>
                             </td>
                           </tr>
                         ))

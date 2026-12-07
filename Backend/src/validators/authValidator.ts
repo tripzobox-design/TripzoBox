@@ -39,8 +39,8 @@ export const updateProfileSchema = z.object({
 });
 
 export const securityQuestionSchema = z.object({
-  question: z.string().min(5, 'Question is required'),
-  answer: z.string().min(2, 'Answer must be at least 2 characters'),
+  question: z.string().trim().min(5, 'Question is required'),
+  answer: z.string().trim().min(2, 'Answer must be at least 2 characters'),
 });
 
 export const forgotPasswordSchema = z.object({

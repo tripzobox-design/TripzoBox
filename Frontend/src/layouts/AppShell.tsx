@@ -134,8 +134,9 @@ export const AppShell: React.FC = () => {
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
         {/* TOP BAR */}
-        <header className="sticky top-0 z-20 bg-white md:bg-white/95 md:backdrop-blur-md border-b border-border h-16 sm:h-18 px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="absolute inset-x-0 top-0 z-30"><ServerWakeupBanner /></div>
+        <div className="sticky top-0 z-20">
+          <ServerWakeupBanner />
+          <header className="bg-white md:bg-white/95 md:backdrop-blur-md border-b border-border h-16 sm:h-18 px-4 sm:px-8 flex items-center justify-between gap-4">
           {/* Mobile Logo (<768px) */}
           <div className="flex items-center gap-2 md:hidden">
             <Logo asLink to="/" size="xs" variant="horizontal" />
@@ -251,6 +252,7 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
         </header>
+        </div>
 
         {/* Collapsible Mobile Search Overlay */}
         {mobileSearchOpen && (

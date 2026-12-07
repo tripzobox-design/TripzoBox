@@ -345,12 +345,22 @@ export const setSecurityQuestion = async (
     }
 
     const { question, answer } = req.body;
-    req.user.securityQuestion = question;
+    const normalizedQuestion = String(question || '').trim();
+    const normalizedAnswer = String(answer || '').trim().toLowerCase();
+
+    req.user.securityQuestion = normalizedQuestion;
     const salt = await bcrypt.genSalt(10);
-    req.user.securityAnswer = await bcrypt.hash(answer.trim().toLowerCase(), salt);
+    req.user.securityAnswer = await bcrypt.hash(normalizedAnswer, salt);
     await req.user.save();
 
-    sendSuccess(res, null, 'Security question configured successfully');
+    sendSuccess(
+      res,
+      {
+        user: req.user.toSafeUser(),
+        securityQuestion: req.user.securityQuestion,
+      },
+      'Security question configured successfully'
+    );
   } catch (error) {
     next(error);
   }

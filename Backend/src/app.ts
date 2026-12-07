@@ -226,14 +226,26 @@ export const createApp = (): Express => {
     }
   });
 
+  const applyPdfViewingHeaders = (res: Response) => {
+    res.removeHeader('X-Frame-Options');
+    res.setHeader(
+      'Content-Security-Policy',
+      "frame-ancestors 'self' https://tripzobox.com https://www.tripzobox.com https://*.tripzobox.com https://*.workers.dev http://localhost:* http://127.0.0.1:*"
+    );
+    res.setHeader('Content-Disposition', 'inline');
+  };
+
   // Serve responsive/compressed image variants on demand (?w=400&fmt=webp&q=78) or disk static assets
   const staticUploadsMiddleware = express.static(config.uploadDir, {
     maxAge: '365d',
     immutable: true,
-    setHeaders: (res) => {
+    setHeaders: (res, filePath) => {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (path.extname(filePath || '').toLowerCase() === '.pdf') {
+        applyPdfViewingHeaders(res);
+      }
     },
   });
 
@@ -419,6 +431,9 @@ export const createApp = (): Express => {
       res.setHeader('Cache-Control', cacheHeader);
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (asset.mimetype === 'application/pdf' || ext === '.pdf') {
+        applyPdfViewingHeaders(res);
+      }
       res.status(200).send(rawBuffer);
     } catch (error) {
       next(error);
@@ -459,11 +474,12 @@ export const createApp = (): Express => {
     );
   });
 
-  // Health check endpoint (Readiness: requires active database connection)
-  const respondHealth = (req: Request, res: Response) => {
+  // Health check endpoint (Readiness: verifies active MongoDB connection and ping)
+  const respondHealth = async (req: Request, res: Response) => {
     const { isDbConnected, databaseStatus, uptimeSeconds, timestamp } = buildHealthSnapshot();
 
     if (!isDbConnected) {
+      res.setHeader('Cache-Control', 'no-store');
       res.status(503).json({
         success: false,
         message: 'TripzoBox API Server Degraded - Database not ready',
@@ -479,6 +495,37 @@ export const createApp = (): Express => {
       return;
     }
 
+    // Verify actual MongoDB responsiveness (bounded so health probes never hang)
+    if (typeof mongoose.connection.db?.admin === 'function') {
+      let pingTimer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([
+          mongoose.connection.db.admin().ping(),
+          new Promise((_, reject) => {
+            pingTimer = setTimeout(() => reject(new Error('Database ping timeout')), 2500);
+          }),
+        ]);
+      } catch {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(503).json({
+          success: false,
+          message: 'TripzoBox API Server Degraded - Database ping failed',
+          data: {
+            ready: false,
+            status: 'degraded',
+            database: 'unreachable',
+            uptimeSeconds,
+            version: '1.0.0',
+            timestamp: new Date().toISOString(),
+          },
+        });
+        return;
+      } finally {
+        if (pingTimer !== undefined) clearTimeout(pingTimer);
+      }
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
     sendSuccess(
       res,
       {

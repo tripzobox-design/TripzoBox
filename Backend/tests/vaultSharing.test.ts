@@ -8,6 +8,7 @@ import { Trip } from '../src/models/Trip.js';
 import { VaultDocument } from '../src/models/VaultDocument.js';
 import { SharedAccessRecord } from '../src/models/VaultSettings.js';
 import { Notification } from '../src/models/Notification.js';
+import { MediaAsset } from '../src/models/MediaAsset.js';
 import { signToken } from '../src/utils/token.js';
 
 describe('Travel Vault Document Metadata, Online Visibility & Eligible Contact Sharing', () => {
@@ -15,6 +16,7 @@ describe('Travel Vault Document Metadata, Online Visibility & Eligible Contact S
   const createdUserIds: string[] = [];
   const createdTripIds: string[] = [];
   const createdDocIds: string[] = [];
+  const createdMediaFilenames: string[] = [];
 
   const uid = () => `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 
@@ -58,6 +60,9 @@ describe('Travel Vault Document Metadata, Online Visibility & Eligible Contact S
     if (createdUserIds.length > 0) {
       await Notification.deleteMany({ userId: { $in: createdUserIds } });
       await User.deleteMany({ id: { $in: createdUserIds } });
+    }
+    if (createdMediaFilenames.length > 0) {
+      await MediaAsset.deleteMany({ filename: { $in: createdMediaFilenames } });
     }
     await disconnectDB();
   });
@@ -211,6 +216,79 @@ describe('Travel Vault Document Metadata, Online Visibility & Eligible Contact S
       .get('/api/v1/vault/shared-with-me')
       .set('Authorization', `Bearer ${recipientToken}`);
     expect(afterRevokeRes.body.data).toHaveLength(0);
+  });
+
+  it('serves uploaded vault PDF inline without X-Frame-Options block and delivers PDF metadata to View-only recipients', async () => {
+    const { user: owner, token: ownerToken } = await createTestUser({ name: 'PDF Owner' });
+    const { user: recipient, token: recipientToken } = await createTestUser({
+      name: 'PDF Recipient',
+    });
+
+    const minimalPdf = Buffer.from(
+      '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n109\n%%EOF\n',
+      'latin1'
+    );
+
+    const uploadRes = await request(app)
+      .post('/api/v1/upload?scope=vault')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .attach('file', minimalPdf, {
+        filename: 'aadhaar-card.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(uploadRes.status).toBe(201);
+    const filename = uploadRes.body?.data?.filename;
+    expect(filename).toMatch(/\.pdf$/);
+    createdMediaFilenames.push(filename);
+
+    const pdfFetchRes = await request(app).get(`/uploads/${filename}`);
+    expect(pdfFetchRes.status).toBe(200);
+    expect(pdfFetchRes.headers['content-type']).toContain('application/pdf');
+    expect(pdfFetchRes.headers['content-disposition']).toBe('inline');
+    expect(pdfFetchRes.headers['x-frame-options']).toBeUndefined();
+    expect(pdfFetchRes.headers['cache-control']).toContain('private');
+
+    const pdfDocId = `doc_pdf_${uid()}`;
+    createdDocIds.push(pdfDocId);
+    const createDocRes = await request(app)
+      .post('/api/v1/vault/documents')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: pdfDocId,
+        type: 'Aadhaar',
+        category: 'ID Card',
+        name: 'Aadhaar Card',
+        validTill: 'Lifetime',
+        fileUrl: uploadRes.body.data.url,
+        fileName: 'aadhaar-card.pdf',
+        fileMime: 'application/pdf',
+        visibility: 'trusted-contacts',
+      });
+    expect(createDocRes.status).toBe(201);
+
+    const shareRes = await request(app)
+      .post('/api/v1/vault/shared-access')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        documentId: pdfDocId,
+        documentName: 'Aadhaar Card',
+        documentType: 'Aadhaar',
+        sharedWithUserId: recipient.id,
+        sharedWithName: recipient.name,
+        permission: 'View',
+        expires: 'Until trip end',
+      });
+    expect(shareRes.status).toBe(201);
+
+    const sharedInbox = await request(app)
+      .get('/api/v1/vault/shared-with-me')
+      .set('Authorization', `Bearer ${recipientToken}`);
+    expect(sharedInbox.status).toBe(200);
+    expect(sharedInbox.body.data).toHaveLength(1);
+    expect(sharedInbox.body.data[0].permission).toBe('View');
+    expect(sharedInbox.body.data[0].document.fileMime).toBe('application/pdf');
+    expect(sharedInbox.body.data[0].document.fileUrl).toContain(`/uploads/${filename}`);
   });
 });
 
