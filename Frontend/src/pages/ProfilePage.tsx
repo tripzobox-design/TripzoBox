@@ -31,13 +31,19 @@ import { Input, Textarea, Select } from '../components/ui/Input';
 import { TravellerRatingsCard } from '../components/feature/TravellerRatingsCard';
 import { SubmitReviewModal } from '../components/feature/SubmitReviewModal';
 import { DeleteAccountModal } from '../components/feature/DeleteAccountModal';
+import { FollowListModal } from '../components/feature/FollowListModal';
 import { SafeImage } from '../components/common/SafeImage';
 import { Avatar } from '../components/ui/Avatar';
 import { uploadMediaFile } from '../lib/media';
 import { Trip } from '../types';
 
 export const ProfilePage: React.FC<{ settingsOnly?: boolean }> = ({ settingsOnly = false }) => {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, refreshUser } = useAuth();
+  const [followModalMode, setFollowModalMode] = useState<'followers' | 'following' | null>(null);
+
+  React.useEffect(() => {
+    void refreshUser();
+  }, []);
   const { trips, savedTripIds, deleteTrip, refreshTrips } = useTrips();
   const { stories } = useDiary();
   const { success, error: toastError } = useToast();
@@ -304,17 +310,29 @@ export const ProfilePage: React.FC<{ settingsOnly?: boolean }> = ({ settingsOnly
               </div>
               <div className="w-px h-8 bg-border" />
               <div>
-                <span className="font-heading font-bold text-lg text-text block leading-none">
-                  {user.stats.followers}
-                </span>
-                <span className="text-[11px] text-text-muted mt-1 block">Followers</span>
+                <button
+                  type="button"
+                  onClick={() => setFollowModalMode('followers')}
+                  className="w-full cursor-pointer hover:text-primary transition-colors"
+                >
+                  <span className="font-heading font-bold text-lg text-text block leading-none">
+                    {user.stats.followers}
+                  </span>
+                  <span className="text-[11px] text-text-muted mt-1 block">Followers</span>
+                </button>
               </div>
               <div className="w-px h-8 bg-border" />
               <div>
-                <span className="font-heading font-bold text-lg text-text block leading-none">
-                  {user.stats.following}
-                </span>
-                <span className="text-[11px] text-text-muted mt-1 block">Following</span>
+                <button
+                  type="button"
+                  onClick={() => setFollowModalMode('following')}
+                  className="w-full cursor-pointer hover:text-primary transition-colors"
+                >
+                  <span className="font-heading font-bold text-lg text-text block leading-none">
+                    {user.stats.following}
+                  </span>
+                  <span className="text-[11px] text-text-muted mt-1 block">Following</span>
+                </button>
               </div>
             </div>
           </div>
@@ -815,6 +833,17 @@ export const ProfilePage: React.FC<{ settingsOnly?: boolean }> = ({ settingsOnly
             </div>
           </div>
         </Modal>
+      )}
+
+      {followModalMode && user?.id && (
+        <FollowListModal
+          isOpen={Boolean(followModalMode)}
+          onClose={() => setFollowModalMode(null)}
+          userId={user.id}
+          userName={user.name}
+          mode={followModalMode}
+          inApp={true}
+        />
       )}
     </div>
   );

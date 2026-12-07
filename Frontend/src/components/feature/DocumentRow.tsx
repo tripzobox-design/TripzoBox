@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { VaultDocument } from '../../types';
 import { SafeImage } from '../common/SafeImage';
+import { formatVaultDateDisplay } from '../../lib/vaultDates';
 
 export interface DocumentRowProps {
   document: VaultDocument;
@@ -80,7 +81,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({
             {document.validTill && (
               <>
                 <span className="text-gray-300 mx-1">•</span>
-                <span>Expires {document.validTill}</span>
+                <span>Expires {formatVaultDateDisplay(document.validTill)}</span>
               </>
             )}
           </p>

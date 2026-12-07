@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { useLocation } from 'react-router-dom';
 import { Trip } from '../types';
 import { useAuth } from './AuthContext';
-import { tripsApi } from '../lib/api';
+import { tripsApi, subscribeBackendReconnected } from '../lib/api';
 import { safeStorage } from '../lib/storage';
 import { sanitizeItinerary } from '../lib/itinerary';
 
@@ -44,9 +44,12 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const lastSavedFetchedUserRef = useRef<string>('');
   const savingLockRef = useRef<Set<string>>(new Set());
 
-  const [trips, setTrips] = useState<Trip[]>(() => {
-    return readStored<Trip[]>('tripzobox_trips', []);
-  });
+  // Purge legacy oversized tripzobox_trips collection from localStorage to prevent QuotaExceededError
+  useEffect(() => {
+    safeStorage.removeItem('tripzobox_trips');
+  }, []);
+
+  const [trips, setTrips] = useState<Trip[]>([]);
 
   const [savedTripIds, setSavedTripIds] = useState<string[]>(() => {
     if (!isLoggedIn) return [];
@@ -76,16 +79,17 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const serverTrips = await tripsApi.getTrips();
       if (Array.isArray(serverTrips)) {
         setTrips(serverTrips);
-        if (serverTrips.length === 0) {
-          safeStorage.removeItem('tripzobox_trips');
-        } else {
-          safeStorage.setJSON('tripzobox_trips', serverTrips);
-        }
       }
-    } catch (e) {
-      // Backend offline or unreachable, keep cached trips
+    } catch {
+      // Keep current in-memory trips on transient failure without writing stale collections to localStorage
     }
   }, [isLoggedIn, user?.id]);
+
+  useEffect(() => {
+    return subscribeBackendReconnected(() => {
+      void refreshTrips(true);
+    });
+  }, [refreshTrips]);
 
   // Synchronize with backend API only on non-auth/non-admin routes and deduplicate auth resolution
   useEffect(() => {
@@ -135,9 +139,7 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [isLoggedIn, user?.id, pathname, refreshTrips]);
 
-  useEffect(() => {
-    safeStorage.setJSON('tripzobox_trips', trips);
-  }, [trips]);
+  // Intentionally avoid persisting entire trip collections in localStorage (QuotaExceededError prevention)
 
   useEffect(() => {
     if (!isLoggedIn || !user?.id) return;
@@ -254,13 +256,6 @@ export const TripsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setTrips((prev) => [savedTrip, ...prev.filter((t) => t.id !== savedTrip.id)]);
     setJoinRequests((prev) => ({ ...prev, [savedTrip.id]: 'accepted' }));
-
-    // Persist immediately in safeStorage so browser refresh retains it
-    try {
-      const existing = readStored<Trip[]>('tripzobox_trips', []);
-      const updated = [savedTrip, ...existing.filter((t) => t.id !== savedTrip.id)];
-      safeStorage.setJSON('tripzobox_trips', updated);
-    } catch {}
 
     return savedTrip;
   };

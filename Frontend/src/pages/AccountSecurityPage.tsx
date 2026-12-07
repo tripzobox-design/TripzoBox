@@ -52,6 +52,7 @@ import { DocumentRow } from '../components/feature/DocumentRow';
 import { VaultFileViewer } from '../components/feature/VaultFileViewer';
 import { TravellerRatingsCard } from '../components/feature/TravellerRatingsCard';
 import { DeleteAccountModal } from '../components/feature/DeleteAccountModal';
+import { FollowListModal } from '../components/feature/FollowListModal';
 import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { SafeImage } from '../components/common/SafeImage';
@@ -98,6 +99,13 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
   // Active Tab
   const paramTab = searchParams.get('tab') as SettingsTab | null;
   const [activeTab, setActiveTab] = useState<SettingsTab>(paramTab || initialTab);
+  const [followModalMode, setFollowModalMode] = useState<'followers' | 'following' | null>(null);
+
+  React.useEffect(() => {
+    if (activeTab === 'profile') {
+      void refreshUser();
+    }
+  }, [activeTab]);
 
   React.useEffect(() => {
     if (paramTab === 'diary' || initialTab === 'diary') {
@@ -440,8 +448,8 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
 
   return (
     <div className="w-full h-full flex-1 min-h-0 py-1 sm:py-2 flex flex-col">
-      {/* Container with White Card Layout: 100% static on desktop, only content inside scrolls */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-card overflow-hidden flex flex-col md:flex-row h-full flex-1 min-h-0 md:h-[calc(100vh-5.5rem)] md:max-h-[calc(100vh-5.5rem)]">
+      {/* Container with White Card Layout: 100% static on desktop, natural document scroll on mobile */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-card overflow-visible md:overflow-hidden flex flex-col md:flex-row flex-1 min-h-0 md:h-[calc(100vh-5.5rem)] md:max-h-[calc(100vh-5.5rem)]">
         {/* ========================================================================= */}
         {/* LEFT SIDEBAR (Desktop permanent sidebar: Static, pinned logout button) */}
         {/* ========================================================================= */}
@@ -501,9 +509,9 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
         </aside>
 
         {/* ========================================================================= */}
-        {/* MAIN CONTENT PANEL (Only this area scrolls inside on desktop) */}
+        {/* MAIN CONTENT PANEL (Scrolls cleanly inside on md+ desktop, uses natural page scroll on mobile) */}
         {/* ========================================================================= */}
-        <main className="flex-1 min-w-0 p-2.5 sm:p-8 lg:p-10 flex flex-col justify-start overflow-y-auto overflow-x-hidden h-full min-h-0">
+        <main className="flex-1 min-w-0 p-2.5 sm:p-8 lg:p-10 flex flex-col justify-start overflow-x-hidden md:overflow-y-auto md:h-full md:min-h-0">
           {/* Mobile Top Navigation Bar with Tabs Switcher & Logout */}
           <div className="md:hidden flex items-center justify-between pb-2.5 mb-3 border-b border-gray-100 gap-2">
             {/* Left: Active Tab Indicator */}
@@ -882,16 +890,28 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
                         <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Stories</span>
                       </div>
                       <div>
-                        <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
-                          {user.stats.followers}
-                        </span>
-                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Followers</span>
+                        <button
+                          type="button"
+                          onClick={() => setFollowModalMode('followers')}
+                          className="w-full cursor-pointer hover:text-primary transition-colors"
+                        >
+                          <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
+                            {user.stats.followers}
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Followers</span>
+                        </button>
                       </div>
                       <div>
-                        <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
-                          {user.stats.following}
-                        </span>
-                        <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Following</span>
+                        <button
+                          type="button"
+                          onClick={() => setFollowModalMode('following')}
+                          className="w-full cursor-pointer hover:text-primary transition-colors"
+                        >
+                          <span className="font-heading font-bold text-base sm:text-lg text-gray-900 block leading-none">
+                            {user.stats.following}
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] text-gray-400 mt-1 block truncate">Following</span>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -2244,6 +2264,17 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
         }}
         initialReauthSuccess={googleReauthVerified}
       />
+
+      {followModalMode && user?.id && (
+        <FollowListModal
+          isOpen={Boolean(followModalMode)}
+          onClose={() => setFollowModalMode(null)}
+          userId={user.id}
+          userName={user.name}
+          mode={followModalMode}
+          inApp={true}
+        />
+      )}
     </div>
   );
 };

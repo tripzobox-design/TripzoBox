@@ -65,10 +65,11 @@ export const DestinationsProvider: React.FC<{ children: React.ReactNode }> = ({ 
         ? prev.map((d) => (d.id === dest.id || d.slug === dest.slug ? { ...d, ...dest } : d))
         : [dest, ...prev];
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch (err) {
-        console.error('Failed to persist destinations cache:', err);
-      }
+        const serialized = JSON.stringify(updated);
+        if (serialized.length < 400_000) {
+          safeStorage.setItem(STORAGE_KEY, serialized);
+        }
+      } catch {}
       return updated;
     });
   };

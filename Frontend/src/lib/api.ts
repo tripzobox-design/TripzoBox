@@ -51,9 +51,12 @@ export const getGoogleAuthOrigin = (): string => {
   return getBackendOrigin();
 };
 
-export type BackendConnectionState = 'idle' | 'waking' | 'offline';
-let currentConnectionState: BackendConnectionState = 'idle';
+export type BackendConnectionState = 'idle' | 'waking' | 'offline' | 'device-offline';
+let currentConnectionState: BackendConnectionState =
+  typeof navigator !== 'undefined' && navigator.onLine === false ? 'device-offline' : 'idle';
 const connectionListeners = new Set<(state: BackendConnectionState) => void>();
+const reconnectedListeners = new Set<() => void>();
+const unauthorizedListeners = new Set<() => void>();
 
 export const subscribeBackendConnection = (
   listener: (state: BackendConnectionState) => void
@@ -65,20 +68,56 @@ export const subscribeBackendConnection = (
   };
 };
 
+export const subscribeBackendReconnected = (listener: () => void): (() => void) => {
+  reconnectedListeners.add(listener);
+  return () => {
+    reconnectedListeners.delete(listener);
+  };
+};
+
+export const subscribeUnauthorized = (listener: () => void): (() => void) => {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+};
+
 const notifyConnectionState = (next: BackendConnectionState) => {
   if (currentConnectionState === next) return;
+  const previous = currentConnectionState;
   currentConnectionState = next;
   connectionListeners.forEach((fn) => fn(next));
+  if (previous !== 'idle' && next === 'idle') {
+    reconnectedListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
+  }
 };
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => {
+    notifyConnectionState('device-offline');
+  });
+  window.addEventListener('online', () => {
+    notifyConnectionState('waking');
+    void retryBackendConnection();
+  });
+}
 
 let lastWarmupAt = 0;
 
 /**
- * Trigger a silent, non-blocking background wake-up ping to Render so the
- * backend warms up before user interactions without delaying or timing out clicks.
+ * Trigger a single non-blocking background wake-up ping to Render on entry so the
+ * backend warms up before user interactions without creating aggressive ping loops.
  */
 export const warmBackend = (): void => {
   if (typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notifyConnectionState('device-offline');
+    return;
+  }
   const now = Date.now();
   if (now - lastWarmupAt < 60_000) return;
   lastWarmupAt = now;
@@ -88,7 +127,57 @@ export const warmBackend = (): void => {
     mode: origin === window.location.origin ? 'same-origin' : 'cors',
     credentials: 'omit',
     cache: 'no-store',
-  }).catch(() => {});
+  })
+    .then((res) => {
+      if (res.ok) notifyConnectionState('idle');
+    })
+    .catch(() => {});
+};
+
+let activeRetryPromise: Promise<boolean> | null = null;
+
+/**
+ * Explicit user-initiated or online-recovery connectivity check with bounded timeout.
+ */
+export const retryBackendConnection = async (): Promise<boolean> => {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notifyConnectionState('device-offline');
+    return false;
+  }
+  if (activeRetryPromise) return activeRetryPromise;
+
+  activeRetryPromise = (async () => {
+    notifyConnectionState('waking');
+    const origin = getBackendOrigin();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 30_000) : undefined;
+    try {
+      const res = await fetch(`${origin}/health`, {
+        method: 'GET',
+        mode: origin === window.location.origin ? 'same-origin' : 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (res.ok) {
+        notifyConnectionState('idle');
+        return true;
+      }
+      notifyConnectionState('offline');
+      return false;
+    } catch {
+      notifyConnectionState(
+        typeof navigator !== 'undefined' && navigator.onLine === false ? 'device-offline' : 'offline'
+      );
+      return false;
+    } finally {
+      if (timer !== undefined) window.clearTimeout(timer);
+      activeRetryPromise = null;
+    }
+  })();
+
+  return activeRetryPromise;
 };
 
 export class ApiError extends Error {
@@ -104,19 +193,35 @@ export class ApiError extends Error {
 }
 
 const inFlightGetRequests = new Map<string, Promise<any>>();
+const inFlightMutations = new Map<string, Promise<any>>();
 const TRANSIENT_STATUS_CODES = new Set([408, 502, 503, 504]);
+const MAX_GET_RETRIES = 3;
+const TOTAL_RETRY_BUDGET_MS = 55_000;
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+const getBackoffDelayMs = (attempt: number) => {
+  const base = 1500 * Math.pow(2, attempt); // 1500ms -> 3000ms -> 6000ms
+  const jitter = Math.round(base * 0.2 * (Math.random() * 2 - 1));
+  return Math.min(7500, Math.max(800, base + jitter));
+};
 
 async function executeFetchWithTimeout<T = any>(
   endpoint: string,
   options: RequestInit & { timeoutMs?: number },
-  attempt: number
+  attempt: number,
+  startedAt: number
 ): Promise<{ success: boolean; data: T; message?: string; meta?: any }> {
-  const { timeoutMs = 25000, ...fetchOptions } = options;
+  const { timeoutMs = 45000, ...fetchOptions } = options;
   const method = (fetchOptions.method || 'GET').toUpperCase();
   const isIdempotentGet = method === 'GET' || method === 'HEAD';
-  const token = localStorage.getItem('tripzobox_token');
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notifyConnectionState('device-offline');
+    throw new ApiError('You appear to be offline. Check your internet connection.', 503);
+  }
+
+  const token = typeof window !== 'undefined' ? localStorage.getItem('tripzobox_token') : null;
   const headers = new Headers(fetchOptions.headers || {});
 
   if (!headers.has('Content-Type') && !(fetchOptions.body instanceof FormData)) {
@@ -144,6 +249,12 @@ async function executeFetchWithTimeout<T = any>(
       ? window.setTimeout(() => notifyConnectionState('waking'), 2500)
       : undefined;
 
+  const canRetryAgain = () =>
+    isIdempotentGet &&
+    attempt < MAX_GET_RETRIES &&
+    Date.now() - startedAt < TOTAL_RETRY_BUDGET_MS &&
+    (typeof navigator === 'undefined' || navigator.onLine !== false);
+
   try {
     const response = await fetch(url, {
       ...fetchOptions,
@@ -152,11 +263,11 @@ async function executeFetchWithTimeout<T = any>(
       ...(controller ? { signal: controller.signal } : {}),
     });
 
-    if (TRANSIENT_STATUS_CODES.has(response.status) && isIdempotentGet && attempt === 0) {
+    if (TRANSIENT_STATUS_CODES.has(response.status) && canRetryAgain()) {
       notifyConnectionState('waking');
       warmBackend();
-      await delay(1200);
-      return executeFetchWithTimeout<T>(endpoint, options, 1);
+      await delay(getBackoffDelayMs(attempt));
+      return executeFetchWithTimeout<T>(endpoint, options, attempt + 1, startedAt);
     }
 
     const json = await response.json().catch(() => null);
@@ -164,7 +275,30 @@ async function executeFetchWithTimeout<T = any>(
     if (!response.ok) {
       if (response.status < 500) {
         notifyConnectionState('idle');
+      } else if (TRANSIENT_STATUS_CODES.has(response.status)) {
+        notifyConnectionState('offline');
       }
+
+      if (
+        response.status === 401 &&
+        isIdempotentGet &&
+        !endpoint.startsWith('/auth/login') &&
+        !endpoint.startsWith('/auth/signup') &&
+        !endpoint.startsWith('/auth/forgot-password') &&
+        !endpoint.startsWith('/auth/me')
+      ) {
+        const hadSession =
+          Boolean(token) ||
+          (typeof window !== 'undefined' && localStorage.getItem('tripzobox_auth_status') === 'true');
+        if (hadSession) {
+          unauthorizedListeners.forEach((fn) => {
+            try {
+              fn();
+            } catch {}
+          });
+        }
+      }
+
       const errorMessage = json?.message || `Request failed with status ${response.status}`;
       throw new ApiError(errorMessage, response.status, json?.errors);
     }
@@ -176,24 +310,29 @@ async function executeFetchWithTimeout<T = any>(
       throw error;
     }
 
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      notifyConnectionState('device-offline');
+      throw new ApiError('You are offline. Check your internet connection and retry.', 503);
+    }
+
     const isAbort = error?.name === 'AbortError';
-    if (isIdempotentGet && attempt === 0 && !isAbort) {
+    if (canRetryAgain() && !isAbort) {
       notifyConnectionState('waking');
       warmBackend();
-      await delay(1200);
-      return executeFetchWithTimeout<T>(endpoint, options, 1);
+      await delay(getBackoffDelayMs(attempt));
+      return executeFetchWithTimeout<T>(endpoint, options, attempt + 1, startedAt);
     }
 
     if (isAbort) {
       notifyConnectionState('offline');
       throw new ApiError(
-        'Server is taking too long to respond (possible cold start). Please retry in a moment.',
+        'Server is taking too long to respond (cloud instance may still be waking up). Please click Retry in a moment.',
         408
       );
     }
 
     notifyConnectionState('offline');
-    throw new ApiError(error.message || 'Unable to connect to TripzoBox server', 503);
+    throw new ApiError(error?.message || 'Unable to connect to TripzoBox server', 503);
   } finally {
     if (slowBannerTimer !== undefined) {
       window.clearTimeout(slowBannerTimer);
@@ -212,20 +351,41 @@ async function request<T = any>(
   const token = typeof window !== 'undefined' ? localStorage.getItem('tripzobox_token') || '' : '';
 
   // Deduplicate simultaneous identical GET requests while keeping strict per-session isolation
-  if (method === 'GET') {
-    const dedupeKey = `${endpoint}::${token ? token.slice(-12) : 'anon'}`;
+  if (method === 'GET' || method === 'HEAD') {
+    const dedupeKey = `${method}::${endpoint}::${token ? token.slice(-12) : 'anon'}`;
     const existing = inFlightGetRequests.get(dedupeKey);
     if (existing) {
       return existing;
     }
-    const promise = executeFetchWithTimeout<T>(endpoint, options, 0).finally(() => {
+    const promise = executeFetchWithTimeout<T>(endpoint, options, 0, Date.now()).finally(() => {
       inFlightGetRequests.delete(dedupeKey);
     });
     inFlightGetRequests.set(dedupeKey, promise);
     return promise;
   }
 
-  return executeFetchWithTimeout<T>(endpoint, options, 0);
+  // Deduplicate identical concurrent non-idempotent mutations (e.g. rapid double-clicks while waking up)
+  const bodyKey =
+    typeof options.body === 'string'
+      ? options.body.slice(0, 512)
+      : options.body instanceof FormData
+        ? 'formdata'
+        : '';
+  const mutationKey = `${method}::${endpoint}::${token ? token.slice(-12) : 'anon'}::${bodyKey}`;
+  if (!(options.body instanceof FormData)) {
+    const existingMutation = inFlightMutations.get(mutationKey);
+    if (existingMutation) {
+      return existingMutation;
+    }
+  }
+
+  const promise = executeFetchWithTimeout<T>(endpoint, options, 0, Date.now()).finally(() => {
+    inFlightMutations.delete(mutationKey);
+  });
+  if (!(options.body instanceof FormData)) {
+    inFlightMutations.set(mutationKey, promise);
+  }
+  return promise;
 }
 
 export const api = {
@@ -278,7 +438,7 @@ export const api = {
     });
   },
 
-  upload: async <T = any>(file: File, scope?: 'upload' | 'vault', timeoutMs = 18000) => {
+  upload: async <T = any>(file: File, scope?: 'upload' | 'vault', timeoutMs = 45000) => {
     const formData = new FormData();
     formData.append('file', file);
     const endpoint = scope ? `/upload?scope=${encodeURIComponent(scope)}` : '/upload';
@@ -716,6 +876,11 @@ export const vaultApi = {
     return res.data;
   },
 
+  updateEmergencyContact: async (id: string, updates: any) => {
+    const res = await api.put(`/vault/emergency-contacts/${id}`, updates);
+    return res.data;
+  },
+
   deleteEmergencyContact: async (id: string) => {
     const res = await api.delete(`/vault/emergency-contacts/${id}`);
     return res.data;
@@ -774,6 +939,11 @@ export const vaultApi = {
 
   updateEmergencyConfig: async (config: any) => {
     const res = await api.put('/vault/emergency-config', config);
+    return res.data;
+  },
+
+  clearEmergencyConfig: async () => {
+    const res = await api.delete('/vault/emergency-config');
     return res.data;
   },
 
@@ -1100,6 +1270,65 @@ export const configApi = {
       smsOtp: boolean;
       apple: boolean;
     }>('/config/auth');
+    return res.data;
+  },
+};
+
+// ============================================================================
+// 15. TRAVELLER PROFILES & FOLLOW GRAPH APIS
+// ============================================================================
+export const usersApi = {
+  getPublicProfile: async (userId: string) => {
+    const res = await api.get(`/users/${encodeURIComponent(userId)}/profile`);
+    return res.data;
+  },
+
+  getFollowStatus: async (userId: string) => {
+    const res = await api.get<{
+      userId: string;
+      isFollowing: boolean;
+      followsYou: boolean;
+      followersCount: number;
+      followingCount: number;
+    }>(`/users/${encodeURIComponent(userId)}/follow-status`);
+    return res.data;
+  },
+
+  followUser: async (userId: string) => {
+    const res = await api.post<{
+      userId: string;
+      isFollowing: boolean;
+      followersCount: number;
+      followingCount: number;
+      viewerFollowingCount: number;
+      viewerFollowersCount: number;
+    }>(`/users/${encodeURIComponent(userId)}/follow`);
+    return res.data;
+  },
+
+  unfollowUser: async (userId: string) => {
+    const res = await api.delete<{
+      userId: string;
+      isFollowing: boolean;
+      followersCount: number;
+      followingCount: number;
+      viewerFollowingCount: number;
+      viewerFollowersCount: number;
+    }>(`/users/${encodeURIComponent(userId)}/follow`);
+    return res.data;
+  },
+
+  getFollowers: async (userId: string) => {
+    const res = await api.get<{ users: any[]; total: number }>(
+      `/users/${encodeURIComponent(userId)}/followers`
+    );
+    return res.data;
+  },
+
+  getFollowing: async (userId: string) => {
+    const res = await api.get<{ users: any[]; total: number }>(
+      `/users/${encodeURIComponent(userId)}/following`
+    );
     return res.data;
   },
 };

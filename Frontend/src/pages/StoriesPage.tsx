@@ -923,63 +923,63 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
 
               {/* Story Cards List or Grid */}
               <div className="min-h-[320px]">
-              {visibleStories.length > 0 ? (
-                viewMode === 'list' ? (
-                  <div className="space-y-3.5 sm:space-y-4">
-                    {visibleStories.map((story) => (
-                      <StoryCard key={story.id} story={story} variant="horizontal" />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5">
-                    {visibleStories.map((story) => (
-                      <StoryCard key={story.id} story={story} />
-                    ))}
-                  </div>
-                )
-              ) : (
-                <div className="rounded-2xl border border-gray-200/90 bg-white p-12 text-center shadow-xs">
-                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
-                    <Compass className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-heading font-bold text-lg text-gray-900">
-                    {hasActiveFilters
-                      ? 'No matching stories found'
-                      : activeTab === 'published'
-                        ? 'No published stories yet'
-                        : activeTab === 'mine'
-                          ? 'You have not created any stories yet'
-                          : 'No stories yet'}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-sm mx-auto">
-                    {hasActiveFilters
-                      ? 'Try adjusting your destination, duration, or travel style filters to see more results.'
-                      : activeTab === 'published'
-                        ? 'Stories you compose and publish for the TripzoBox community will appear here.'
-                        : 'Be the first to share an unforgettable journey with fellow travellers!'}
-                  </p>
-                  {hasActiveFilters ? (
-                    <button
-                      type="button"
-                      onClick={handleResetFilters}
-                      className="mt-4 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
-                    >
-                      Clear all filters
-                    </button>
+                {visibleStories.length > 0 ? (
+                  viewMode === 'list' ? (
+                    <div className="space-y-3.5 sm:space-y-4">
+                      {visibleStories.map((story) => (
+                        <StoryCard key={story.id} story={story} variant="horizontal" />
+                      ))}
+                    </div>
                   ) : (
-                    (activeTab === 'published' || activeTab === 'mine') && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5">
+                      {visibleStories.map((story) => (
+                        <StoryCard key={story.id} story={story} />
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <div className="rounded-2xl border border-gray-200/90 bg-white p-12 text-center shadow-xs">
+                    <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                      <Compass className="w-6 h-6" />
+                    </div>
+                    <h3 className="font-heading font-bold text-lg text-gray-900">
+                      {hasActiveFilters
+                        ? 'No matching stories found'
+                        : activeTab === 'published'
+                          ? 'No published stories yet'
+                          : activeTab === 'mine'
+                            ? 'You have not created any stories yet'
+                            : 'No stories yet'}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-sm mx-auto">
+                      {hasActiveFilters
+                        ? 'Try adjusting your destination, duration, or travel style filters to see more results.'
+                        : activeTab === 'published'
+                          ? 'Stories you compose and publish for the TripzoBox community will appear here.'
+                          : 'Be the first to share an unforgettable journey with fellow travellers!'}
+                    </p>
+                    {hasActiveFilters ? (
                       <button
                         type="button"
-                        onClick={handleCreateStory}
-                        className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                        onClick={handleResetFilters}
+                        className="mt-4 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Compose your first story</span>
+                        Clear all filters
                       </button>
-                    )
-                  )}
-                </div>
-              )}
+                    ) : (
+                      (activeTab === 'published' || activeTab === 'mine') && (
+                        <button
+                          type="button"
+                          onClick={handleCreateStory}
+                          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Compose your first story</span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

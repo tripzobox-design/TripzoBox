@@ -55,7 +55,7 @@ import { VerificationBadges } from '../components/safety/VerificationBadges';
 import { ReportModal } from '../components/safety/ReportModal';
 import { SubmitReviewModal } from '../components/feature/SubmitReviewModal';
 import { EmergencyAssistanceModal } from '../components/safety/EmergencyAssistanceModal';
-import { safetyApi, reviewsApi, tripsApi, messagesApi } from '../lib/api';
+import { safetyApi, reviewsApi, tripsApi, messagesApi, usersApi } from '../lib/api';
 import { EcommerceImageGallery } from '../components/common/EcommerceImageGallery';
 import { EditTripModal } from '../components/feature/EditTripModal';
 import { DeleteTripModal } from '../components/feature/DeleteTripModal';
@@ -83,7 +83,7 @@ export const TripDetailsPage: React.FC = () => {
     updateTripDetails,
     refreshTrips,
   } = useTrips();
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, refreshUser } = useAuth();
   const { success, info, error } = useToast();
 
   const queryParams = new URLSearchParams(location.search);
@@ -154,6 +154,79 @@ export const TripDetailsPage: React.FC = () => {
   }, [tabParam]);
   const [infoTab, setInfoTab] = useState<'reviews' | 'images' | 'contact'>('reviews');
   const [selectedTraveller, setSelectedTraveller] = useState<User | null>(null);
+  const [travellerFollowState, setTravellerFollowState] = useState<{
+    isFollowing: boolean;
+    followsYou: boolean;
+    followersCount: number;
+    followingCount: number;
+  } | null>(null);
+  const [travellerFollowBusy, setTravellerFollowBusy] = useState(false);
+
+  useEffect(() => {
+    if (!selectedTraveller?.id) {
+      setTravellerFollowState(null);
+      return;
+    }
+    let active = true;
+    usersApi
+      .getFollowStatus(selectedTraveller.id)
+      .then((res) => {
+        if (active && res) {
+          setTravellerFollowState({
+            isFollowing: Boolean(res.isFollowing),
+            followsYou: Boolean(res.followsYou),
+            followersCount: res.followersCount ?? 0,
+            followingCount: res.followingCount ?? 0,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setTravellerFollowState(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedTraveller?.id, isLoggedIn]);
+
+  const handleToggleTravellerFollow = async () => {
+    if (!selectedTraveller?.id) return;
+    if (!isLoggedIn) {
+      error('Please log in to follow travellers.');
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+    if (user?.id === selectedTraveller.id || travellerFollowBusy) return;
+
+    const currentlyFollowing = Boolean(travellerFollowState?.isFollowing);
+    setTravellerFollowBusy(true);
+    try {
+      const res = currentlyFollowing
+        ? await usersApi.unfollowUser(selectedTraveller.id)
+        : await usersApi.followUser(selectedTraveller.id);
+      setTravellerFollowState((prev) => ({
+        isFollowing: Boolean(res?.isFollowing ?? !currentlyFollowing),
+        followsYou: Boolean(prev?.followsYou),
+        followersCount:
+          typeof res?.followersCount === 'number'
+            ? res.followersCount
+            : prev?.followersCount ?? 0,
+        followingCount:
+          typeof res?.followingCount === 'number'
+            ? res.followingCount
+            : prev?.followingCount ?? 0,
+      }));
+      void refreshUser();
+      success(
+        currentlyFollowing
+          ? `Unfollowed ${selectedTraveller.name}`
+          : `Following ${selectedTraveller.name}!`
+      );
+    } catch (err: any) {
+      error(err?.message || 'Unable to update follow status right now.');
+    } finally {
+      setTravellerFollowBusy(false);
+    }
+  };
   const [showRoomTypeConfirm, setShowRoomTypeConfirm] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<any[]>([]);
@@ -1677,17 +1750,42 @@ export const TripDetailsPage: React.FC = () => {
       </div>
       <Modal isOpen={selectedTraveller !== null} onClose={() => setSelectedTraveller(null)} title="Traveller Profile & Trust">
         {selectedTraveller && <div className="space-y-4 text-left">
-          <div className="flex items-start gap-3">
-            <Avatar src={selectedTraveller.avatarUrl} name={selectedTraveller.name} size="lg" />
-            <div className="min-w-0 flex-1">
-              <h3 className="font-heading font-bold text-lg text-text break-words">{selectedTraveller.name}</h3>
-              <p className="text-xs text-text-muted">@{selectedTraveller.username || selectedTraveller.name.toLowerCase().replace(/\s+/g, '_')}</p>
-              <p className="text-sm text-text-muted mt-0.5">{selectedTraveller.city || 'India'}, {selectedTraveller.country || 'India'}</p>
-              {selectedTraveller.id === trip.leader?.id && <span className="text-xs font-semibold text-primary block mt-0.5">Trip Leader</span>}
-              <div className="mt-2">
-                <VerificationBadges user={selectedTraveller} size="xs" showLabels />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <Avatar src={selectedTraveller.avatarUrl} name={selectedTraveller.name} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-heading font-bold text-lg text-text break-words">{selectedTraveller.name}</h3>
+                <p className="text-xs text-text-muted">@{selectedTraveller.username || selectedTraveller.name.toLowerCase().replace(/\s+/g, '_')}</p>
+                <p className="text-sm text-text-muted mt-0.5">{selectedTraveller.city || 'India'}, {selectedTraveller.country || 'India'}</p>
+                {selectedTraveller.id === trip.leader?.id && <span className="text-xs font-semibold text-primary block mt-0.5">Trip Leader</span>}
+                <div className="mt-2">
+                  <VerificationBadges user={selectedTraveller} size="xs" showLabels />
+                </div>
               </div>
             </div>
+            {user?.id !== selectedTraveller.id && (
+              <button
+                type="button"
+                disabled={travellerFollowBusy}
+                onClick={() => void handleToggleTravellerFollow()}
+                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1 transition-all cursor-pointer disabled:opacity-60 ${
+                  travellerFollowState?.isFollowing
+                    ? 'bg-emerald-50 text-primary border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-primary text-white border-primary hover:bg-primary-hover'
+                }`}
+              >
+                {travellerFollowBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : travellerFollowState?.isFollowing ? (
+                  <>
+                    <span>Following</span>
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </>
+                ) : (
+                  <span>Follow</span>
+                )}
+              </button>
+            )}
           </div>
           {selectedTraveller.bio && <p className="text-sm text-text leading-relaxed">{selectedTraveller.bio}</p>}
           <div className="flex flex-wrap gap-2">
@@ -1697,12 +1795,25 @@ export const TripDetailsPage: React.FC = () => {
               </span>
             ))}
           </div>
-          <dl className="grid grid-cols-2 gap-3 rounded-xl bg-light-bg p-3 text-sm">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-light-bg p-3 text-sm">
             <div><dt className="text-xs text-text-muted">Trips</dt><dd className="font-semibold text-text">{selectedTraveller.stats?.trips ?? 0}</dd></div>
             <div><dt className="text-xs text-text-muted">Stories</dt><dd className="font-semibold text-text">{selectedTraveller.stats?.stories ?? 0}</dd></div>
-            <div><dt className="text-xs text-text-muted">Budget style</dt><dd className="font-semibold text-text capitalize">{selectedTraveller.budgetStyle || 'Standard'}</dd></div>
-            <div><dt className="text-xs text-text-muted">Languages</dt><dd className="font-semibold text-text">{(selectedTraveller.languages || ['English']).join(', ') || 'Not shared'}</dd></div>
+            <div><dt className="text-xs text-text-muted">Followers</dt><dd className="font-semibold text-text">{travellerFollowState?.followersCount ?? selectedTraveller.stats?.followers ?? 0}</dd></div>
+            <div><dt className="text-xs text-text-muted">Following</dt><dd className="font-semibold text-text">{travellerFollowState?.followingCount ?? selectedTraveller.stats?.following ?? 0}</dd></div>
           </dl>
+          <div className="flex justify-end">
+            <Link
+              to={
+                user?.id === selectedTraveller.id
+                  ? '/app/profile'
+                  : `${isInApp ? '/app' : ''}/users/${selectedTraveller.id}`
+              }
+              onClick={() => setSelectedTraveller(null)}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Open Full Profile &rarr;
+            </Link>
+          </div>
 
           {/* Safety Actions on this Traveller */}
           {user && user.id !== selectedTraveller.id && (

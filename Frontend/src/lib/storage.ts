@@ -21,9 +21,10 @@ export const safeStorage = {
       console.warn(`[SafeStorage] Failed to write ${key}:`, e?.name || e);
       if (e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014) {
         try {
-          // If storage is full, purge heavy transient caches
+          // If storage is full, purge heavy transient caches cleanly
           localStorage.removeItem('tripzobox_trips');
           localStorage.removeItem('tripzobox_stories');
+          localStorage.removeItem('tripzobox_destinations');
           localStorage.removeItem('tripzobox_notification_reads');
           localStorage.setItem(key, value);
           return true;
@@ -68,6 +69,7 @@ export const safeStorage = {
       if (typeof window === 'undefined' || !window.localStorage) return;
       localStorage.removeItem('tripzobox_trips');
       localStorage.removeItem('tripzobox_stories');
+      localStorage.removeItem('tripzobox_destinations');
       localStorage.removeItem('tripzobox_saved_destinations');
       localStorage.removeItem('tripzobox_bookmarked_stories');
       localStorage.removeItem('tripzobox_notification_reads');

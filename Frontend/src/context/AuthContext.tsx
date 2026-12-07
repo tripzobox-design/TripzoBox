@@ -1,7 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types';
-import { authApi } from '../lib/api';
+import { authApi, ApiError, subscribeBackendReconnected, subscribeUnauthorized } from '../lib/api';
 import { safeStorage } from '../lib/storage';
+import {
+  clearAllOfflineEmergencyRecords,
+  deleteOfflineEmergencyRecord,
+  purgeLegacyPlaintextEmergencyStorage,
+} from '../lib/offlineEmergencyCrypto';
 
 interface AuthContextType {
   user: User;
@@ -84,7 +89,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Verify session with server on initial mount (supports both Bearer token and HttpOnly cookie)
   useEffect(() => {
     let active = true;
-    const initSession = async () => {
+    purgeLegacyPlaintextEmergencyStorage();
+
+    const verifySession = async () => {
       const token = localStorage.getItem('tripzobox_token');
       const hadAuthStatus = localStorage.getItem('tripzobox_auth_status') === 'true';
       const search = typeof window !== 'undefined' ? window.location.search : '';
@@ -109,8 +116,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setIsLoggedIn(true);
           return;
         }
-      } catch {
-        // Session invalid or not yet established
+      } catch (err: any) {
+        // ONLY clear auth session on explicit 401/403 authentication rejection.
+        // Do NOT log users out on 408 timeout or 503 cold-start / offline interruption!
+        const status = err instanceof ApiError ? err.statusCode : 0;
+        if (status !== 401 && status !== 403) {
+          return;
+        }
       }
 
       if (!active) return;
@@ -120,16 +132,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (active && hadAuthStatus && !isOAuthCallback) {
-        // Session was stale — clear auth state cleanly; never re-sync unauthenticated
+        // Session was rejected by backend — clear auth state cleanly
         localStorage.removeItem('tripzobox_auth_status');
+        void clearAllOfflineEmergencyRecords();
         setIsLoggedIn(false);
         setUser(emptyUser);
       }
     };
 
-    initSession();
+    void verifySession();
+
+    const unsubReconnect = subscribeBackendReconnected(() => {
+      if (active) void verifySession();
+    });
+
+    const unsubUnauthorized = subscribeUnauthorized(() => {
+      if (!active) return;
+      safeStorage.removeItem('tripzobox_token');
+      safeStorage.setItem('tripzobox_auth_status', 'false');
+      setIsLoggedIn(false);
+      setUser(emptyUser);
+    });
+
     return () => {
       active = false;
+      unsubReconnect();
+      unsubUnauthorized();
     };
   }, []);
 
@@ -184,8 +212,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    const activeUserId = user?.id;
     safeStorage.removeItem('tripzobox_token');
     safeStorage.setItem('tripzobox_auth_status', 'false');
+    purgeLegacyPlaintextEmergencyStorage(activeUserId);
+    void clearAllOfflineEmergencyRecords();
     setIsLoggedIn(false);
     setUser(emptyUser);
     authApi.logout().catch(() => {});
@@ -197,7 +228,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem('tripzobox_token');
       localStorage.removeItem('tripzobox_user');
       localStorage.setItem('tripzobox_auth_status', 'false');
+      purgeLegacyPlaintextEmergencyStorage(targetId);
       if (targetId) {
+        void deleteOfflineEmergencyRecord(targetId);
         const suffix = `:${targetId}`;
         for (let i = localStorage.length - 1; i >= 0; i -= 1) {
           const key = localStorage.key(i);

@@ -96,8 +96,11 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else {
         logout();
       }
-    } catch (e) {
-      logout();
+    } catch (e: any) {
+      const status = typeof e?.statusCode === 'number' ? e.statusCode : 0;
+      if (status === 401 || status === 403) {
+        logout();
+      }
     } finally {
       setLoading(false);
     }

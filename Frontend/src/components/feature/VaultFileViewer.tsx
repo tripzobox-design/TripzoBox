@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useVault } from '../../context/VaultContext';
 import { resolveImageUrl } from '../../lib/media';
 import { loadVaultFile, validateVaultFile } from '../../lib/vaultFiles';
+import { formatVaultDateDisplay } from '../../lib/vaultDates';
 import { SafeImage } from '../common/SafeImage';
 import { Button } from '../ui/Button';
 
@@ -152,7 +153,7 @@ export const VaultFileViewer: React.FC<VaultFileViewerProps> = ({
           {document.validTill && (
             <div>
               <span className="text-gray-400 block">Validity / Expiry</span>
-              <span className="font-semibold text-gray-900">{document.validTill}</span>
+              <span className="font-semibold text-gray-900">{formatVaultDateDisplay(document.validTill)}</span>
             </div>
           )}
           {document.details?.idSubType && (

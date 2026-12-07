@@ -1418,7 +1418,7 @@ export const shareTripWithEmergencyContact = async (
           vaultSettings = new VaultSettings({
             userId: req.user.id,
             emergencyConfig: {
-              includedDocTypes: ['Passport', 'Insurance'],
+              includedDocTypes: [],
               primaryContact: cleanPhone,
               secondaryContact: '',
             },
@@ -1429,10 +1429,11 @@ export const shareTripWithEmergencyContact = async (
           vaultSettings.emergencyConfig.primaryContact === '+91 98765 43210'
         ) {
           vaultSettings.emergencyConfig = {
-            includedDocTypes: vaultSettings.emergencyConfig?.includedDocTypes || ['Passport', 'Insurance'],
+            includedDocTypes: vaultSettings.emergencyConfig?.includedDocTypes || [],
             primaryContact: cleanPhone,
             secondaryContact: vaultSettings.emergencyConfig?.secondaryContact || '',
           };
+          vaultSettings.markModified('emergencyConfig');
           await vaultSettings.save();
         }
       } catch (vaultErr) {

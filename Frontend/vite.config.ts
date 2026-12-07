@@ -1,20 +1,43 @@
 import { defineConfig, type Plugin } from 'vite'
+import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 
 const offlineShell: Plugin = {
   name: 'tripzobox-offline-shell',
   generateBundle(_options, bundle) {
-    // Only precache core shell assets; lazy route chunks are cached dynamically on first navigation
-    const coreAssets = Object.keys(bundle)
-      .filter((name) => {
-        if (/^assets\/(?:index|vendor-react|vendor-icons)-.+\.js$/.test(name)) return true;
-        if (/^assets\/index-.+\.css$/.test(name)) return true;
-        return false;
-      })
-      .map((name) => '/' + name);
-    const files = ['/index.html', '/', '/favicon.png', '/logo.png', '/logo-icon.png', ...coreAssets];
-    const fingerprint = coreAssets.join('|').slice(0, 64);
-    const cacheName = 'tripzobox-shell-' + Buffer.from(fingerprint).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
+    // Precache shell assets + TravelVaultPage (for offline Emergency Access) dependency tree; other lazy routes cache on first visit
+    const precacheSet = new Set<string>();
+    const collectChunkDeps = (fileName: string) => {
+      if (!fileName || precacheSet.has(fileName)) return;
+      const item = bundle[fileName];
+      if (!item) return;
+      precacheSet.add(fileName);
+      if (item.type === 'chunk') {
+        item.imports.forEach(collectChunkDeps);
+        if (item.viteMetadata?.importedCss) {
+          item.viteMetadata.importedCss.forEach((css) => precacheSet.add(css));
+        }
+      }
+    };
+
+    for (const [name, item] of Object.entries(bundle)) {
+      if (/^assets\/index-.+\.css$/.test(name)) {
+        precacheSet.add(name);
+      } else if (
+        item.type === 'chunk' &&
+        (item.isEntry || /^assets\/(?:index|vendor-react|vendor-icons|TravelVaultPage)-.+\.js$/.test(name))
+      ) {
+        collectChunkDeps(name);
+      }
+    }
+
+    const coreAssets = Array.from(precacheSet).sort().map((name) => '/' + name);
+    const files = Array.from(
+      new Set(['/index.html', '/', '/favicon.png', '/logo.png', '/logo-icon.png', ...coreAssets])
+    );
+    const cacheName =
+      'tripzobox-shell-' +
+      createHash('sha256').update(files.join('|')).digest('hex').slice(0, 12);
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
 const CACHE = ${JSON.stringify(cacheName)};
 const FILES = ${JSON.stringify(files)};
@@ -27,7 +50,13 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/index.html').then(response => response || new Response('Open Tripzobox online once to enable offline access.', {status: 503}))));
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match('/index.html', { ignoreSearch: true })
+          .then(res => res || caches.match('/', { ignoreSearch: true }))
+          .then(response => response || new Response('Open Tripzobox online once to enable offline access.', { status: 503 }))
+      )
+    );
   } else if (FILES.includes(url.pathname) || url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(request, {ignoreSearch: true}).then(cached => cached || fetch(request).then(networkRes => {

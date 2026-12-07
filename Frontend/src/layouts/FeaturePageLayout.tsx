@@ -28,8 +28,8 @@ export const FeaturePageLayout: React.FC = () => {
     <div
       className={`bg-[radial-gradient(circle_at_top_left,_rgba(226,250,241,.72),_transparent_38%),linear-gradient(180deg,_#fbfffd_0%,_#f5fbf8_100%)] w-full overflow-x-hidden ${
         isExpandedLayout
-          ? 'h-full flex-1 min-h-0 py-1 sm:py-2.5 px-1 sm:px-4 lg:overflow-hidden overflow-y-auto flex flex-col'
-          : 'min-h-[calc(100vh-5rem)] py-3.5 sm:py-7 lg:py-10'
+          ? 'min-h-[calc(100dvh-4rem)] lg:h-full flex-1 min-h-0 py-1.5 sm:py-2.5 px-1 sm:px-4 lg:overflow-hidden flex flex-col'
+          : 'min-h-[calc(100dvh-5rem)] py-3.5 sm:py-7 lg:py-10'
       }`}
     >
       <div

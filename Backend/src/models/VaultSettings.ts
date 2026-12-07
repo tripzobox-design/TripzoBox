@@ -153,9 +153,9 @@ const VaultSettingsSchema = new Schema<IVaultSettings>(
   {
     userId: { type: String, required: true, unique: true, index: true },
     emergencyConfig: {
-      includedDocTypes: { type: [String], default: ['Passport', 'Insurance'] },
-      primaryContact: { type: String, default: '+91 98765 43210' },
-      secondaryContact: { type: String, default: '+91 98765 43211' },
+      includedDocTypes: { type: [String], default: [] },
+      primaryContact: { type: String, default: '' },
+      secondaryContact: { type: String, default: '' },
     },
     securitySettings: {
       twoFactorEnabled: { type: Boolean, default: true },

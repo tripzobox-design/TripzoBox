@@ -19,7 +19,7 @@ import {
 import { useDiary } from '../context/DiaryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { storiesApi } from '../lib/api';
+import { storiesApi, usersApi } from '../lib/api';
 import { confirmAction } from '../lib/confirmAction';
 import { Story, StoryComment } from '../types';
 import { Button } from '../components/ui/Button';
@@ -54,7 +54,7 @@ export const StoryDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stories, getStoryBySlug, updateStoryLocal } = useDiary();
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, refreshUser } = useAuth();
   const { success, error: toastError } = useToast();
 
   const cachedStory = getStoryBySlug(storySlug || '');
@@ -63,6 +63,8 @@ export const StoryDetailPage: React.FC = () => {
   const story = fetchedStory || cachedStory;
 
   const [isFollowing, setIsFollowing] = useState(false);
+  const [authorFollowerCount, setAuthorFollowerCount] = useState<number | null>(null);
+  const [isFollowBusy, setIsFollowBusy] = useState(false);
   const [likesCount, setLikesCount] = useState(story?.likes ?? 0);
   const [hasLiked, setHasLiked] = useState(false);
   const [isFullStoryExpanded, setIsFullStoryExpanded] = useState(false);
@@ -111,6 +113,61 @@ export const StoryDetailPage: React.FC = () => {
       setCommentsList(story.commentsList);
     }
   }, [story?.id, story?.likes, story?.comments, story?.commentsList, story?.likedBy, user?.id]);
+
+  const authorId = story?.author?.id || '';
+  const isOwnStoryAuthor = Boolean(user?.id && authorId && user.id === authorId);
+
+  useEffect(() => {
+    if (!authorId) return;
+    let active = true;
+    usersApi
+      .getFollowStatus(authorId)
+      .then((res) => {
+        if (!active || !res) return;
+        setIsFollowing(Boolean(res.isFollowing));
+        if (typeof res.followersCount === 'number') {
+          setAuthorFollowerCount(res.followersCount);
+        }
+      })
+      .catch(() => {
+        // Keep current follow indicator cleanly if author is seed/unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [authorId, isLoggedIn, user?.id]);
+
+  const handleFollowToggle = async () => {
+    if (!story || !authorId) return;
+    if (!isLoggedIn) {
+      toastError('Please log in to follow travellers.');
+      navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`);
+      return;
+    }
+    if (isOwnStoryAuthor || isFollowBusy) return;
+
+    const currentlyFollowing = isFollowing;
+    setIsFollowBusy(true);
+    try {
+      const res = currentlyFollowing
+        ? await usersApi.unfollowUser(authorId)
+        : await usersApi.followUser(authorId);
+      setIsFollowing(Boolean(res?.isFollowing ?? !currentlyFollowing));
+      if (typeof res?.followersCount === 'number') {
+        setAuthorFollowerCount(res.followersCount);
+      }
+      void refreshUser();
+      success(
+        currentlyFollowing
+          ? `Unfollowed ${story.author.name}`
+          : `Following ${story.author.name}!`
+      );
+    } catch (err: any) {
+      toastError(err?.message || 'Unable to update follow status. Please try again.');
+    } finally {
+      setIsFollowBusy(false);
+    }
+  };
 
   if (isLoadingStory && !story) {
     return (
@@ -293,7 +350,14 @@ export const StoryDetailPage: React.FC = () => {
 
           {/* Author & Meta Row */}
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 py-2.5 sm:py-3 border-b border-border/80">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <Link
+              to={
+                isOwnStoryAuthor
+                  ? '/app/profile'
+                  : `${location.pathname.startsWith('/app') ? '/app' : ''}/users/${story.author.id}`
+              }
+              className="flex items-center gap-2.5 sm:gap-3 min-w-0 hover:opacity-90 transition-opacity"
+            >
               <Avatar src={story.author.avatarUrl} name={story.author.name} size="md" className="shrink-0" />
               <div className="min-w-0">
                 <h4 className="font-semibold text-sm sm:text-base text-text truncate leading-snug">
@@ -309,27 +373,42 @@ export const StoryDetailPage: React.FC = () => {
                     <Clock className="w-3 h-3 text-text-subtle shrink-0" />
                     <span>{story.readTimeMins} min read</span>
                   </span>
+                  {authorFollowerCount !== null && (
+                    <>
+                      <span className="text-text-subtle">·</span>
+                      <span className="font-medium text-text-muted">
+                        {authorFollowerCount}{' '}
+                        {authorFollowerCount === 1 ? 'follower' : 'followers'}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
-            </div>
+            </Link>
 
-            {/* Follow Button & Share (Matching Reference Screen 11) */}
+            {/* Follow Button & Share */}
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFollowing(!isFollowing);
-                  success(isFollowing ? `Unfollowed ${story.author.name}` : `Following ${story.author.name}!`);
-                }}
-                className={`whitespace-nowrap px-3.5 sm:px-5 py-1.5 rounded-full text-xs font-semibold transition-all border flex items-center justify-center gap-1 shrink-0 cursor-pointer ${
-                  isFollowing
-                    ? 'bg-accent/35 text-primary border-accent'
-                    : 'bg-white text-primary border-primary hover:bg-accent-light'
-                }`}
-              >
-                <span>{isFollowing ? 'Following' : 'Follow'}</span>
-                {isFollowing && <Check className="w-3 h-3 text-primary stroke-[2.5]" />}
-              </button>
+              {!isOwnStoryAuthor && (
+                <button
+                  type="button"
+                  disabled={isFollowBusy}
+                  onClick={() => void handleFollowToggle()}
+                  className={`whitespace-nowrap px-3.5 sm:px-5 py-1.5 rounded-full text-xs font-semibold transition-all border flex items-center justify-center gap-1 shrink-0 cursor-pointer disabled:opacity-60 ${
+                    isFollowing
+                      ? 'bg-accent/35 text-primary border-accent'
+                      : 'bg-white text-primary border-primary hover:bg-accent-light'
+                  }`}
+                >
+                  {isFollowBusy ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <>
+                      <span>{isFollowing ? 'Following' : 'Follow'}</span>
+                      {isFollowing && <Check className="w-3 h-3 text-primary stroke-[2.5]" />}
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleShare}

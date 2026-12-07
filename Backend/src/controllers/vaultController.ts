@@ -36,6 +36,81 @@ export const getDocuments = async (
   }
 };
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+
+function isValidCalendarYMD(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > 2150 || month < 1 || month > 12 || day < 1) return false;
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day <= daysInMonth;
+}
+
+function normalizeAndValidateVaultDate(
+  rawValue: unknown
+): { ok: true; value: string | undefined } | { ok: false; message: string } {
+  if (rawValue === undefined || rawValue === null) {
+    return { ok: true, value: undefined };
+  }
+  if (typeof rawValue !== 'string') {
+    return { ok: false, message: 'Validity / Expiry date must be a text date string.' };
+  }
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return { ok: true, value: undefined };
+  }
+  if (/^(lifetime|no\s*expiry)$/i.test(trimmed)) {
+    return { ok: true, value: 'Lifetime' };
+  }
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (!isValidCalendarYMD(year, month, day)) {
+      return { ok: false, message: 'Please enter a valid calendar validity / expiry date.' };
+    }
+    return { ok: true, value: trimmed };
+  }
+
+  // Normalize legacy "17 May 2030" format to ISO YYYY-MM-DD purely without Date timezone shifts
+  const dmyTextMatch = /^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/.exec(trimmed);
+  if (dmyTextMatch) {
+    const day = Number(dmyTextMatch[1]);
+    const month = MONTH_NAME_MAP[dmyTextMatch[2].slice(0, 3).toLowerCase()];
+    const year = Number(dmyTextMatch[3]);
+    if (month && isValidCalendarYMD(year, month, day)) {
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      return { ok: true, value: `${year}-${mm}-${dd}` };
+    }
+  }
+
+  return { ok: false, message: 'Please choose a valid validity / expiry date (YYYY-MM-DD).' };
+}
+
+function isValidEmergencyContactValue(value: string): boolean {
+  if (!value) return true;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return true;
+  if (/[a-zA-Z]/.test(value)) return false;
+  const digits = value.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15 && /^[+\d\s().-]+$/.test(value);
+}
+
 export const createDocument = async (
   req: AuthRequest,
   res: Response,
@@ -47,6 +122,12 @@ export const createDocument = async (
       return;
     }
 
+    const parsedDate = normalizeAndValidateVaultDate(req.body?.validTill);
+    if (!parsedDate.ok) {
+      sendError(res, parsedDate.message, 400);
+      return;
+    }
+
     const requestedId =
       typeof req.body?.id === 'string' && req.body.id.trim().length > 0
         ? req.body.id.trim()
@@ -54,6 +135,7 @@ export const createDocument = async (
 
     const newDoc = new VaultDocument({
       ...req.body,
+      validTill: parsedDate.value,
       id: requestedId,
       userId: req.user.id,
       uploadedAt: req.body?.uploadedAt || new Date().toLocaleDateString('en-GB'),
@@ -85,7 +167,17 @@ export const updateDocument = async (
       return;
     }
 
-    Object.assign(doc, req.body);
+    const updates = { ...(req.body || {}) };
+    if (Object.prototype.hasOwnProperty.call(updates, 'validTill')) {
+      const parsedDate = normalizeAndValidateVaultDate(updates.validTill);
+      if (!parsedDate.ok) {
+        sendError(res, parsedDate.message, 400);
+        return;
+      }
+      updates.validTill = parsedDate.value;
+    }
+
+    Object.assign(doc, updates);
     await doc.save();
 
     sendSuccess(res, doc, 'Document updated');
@@ -632,7 +724,17 @@ export const getVaultSettings = async (
       });
     }
 
-    sendSuccess(res, settings);
+    const payload: Record<string, any> = settings.toObject();
+    payload.emergencyConfig = {
+      includedDocTypes: Array.isArray(payload.emergencyConfig?.includedDocTypes)
+        ? payload.emergencyConfig.includedDocTypes
+        : [],
+      primaryContact: payload.emergencyConfig?.primaryContact || '',
+      secondaryContact: payload.emergencyConfig?.secondaryContact || '',
+      updatedAt: settings.updatedAt?.toISOString?.() || new Date().toISOString(),
+    };
+
+    sendSuccess(res, payload);
   } catch (error) {
     next(error);
   }
@@ -660,12 +762,12 @@ export const updateEmergencyConfig = async (
       secondaryContact: '',
     };
 
-    const includedDocTypes = Array.isArray(req.body?.includedDocTypes)
+    const includedDocTypes: string[] = Array.isArray(req.body?.includedDocTypes)
       ? Array.from(
-          new Set(
+          new Set<string>(
             req.body.includedDocTypes
               .map((doc: unknown) => (typeof doc === 'string' ? doc.trim() : ''))
-              .filter(Boolean)
+              .filter((doc: string): doc is string => Boolean(doc))
           )
         )
       : Array.isArray(existingConfig.includedDocTypes)
@@ -686,6 +788,16 @@ export const updateEmergencyConfig = async (
           ? existingConfig.secondaryContact
           : '';
 
+    if (primaryContact && !isValidEmergencyContactValue(primaryContact)) {
+      sendError(res, 'Please enter a valid primary emergency mobile number (7-15 digits) or email.', 400);
+      return;
+    }
+
+    if (secondaryContact && !isValidEmergencyContactValue(secondaryContact)) {
+      sendError(res, 'Please enter a valid secondary emergency mobile number (7-15 digits) or email.', 400);
+      return;
+    }
+
     settings.emergencyConfig = {
       includedDocTypes,
       primaryContact,
@@ -694,7 +806,16 @@ export const updateEmergencyConfig = async (
     settings.markModified('emergencyConfig');
     await settings.save();
 
-    sendSuccess(res, settings.emergencyConfig, 'Emergency access configuration updated');
+    sendSuccess(
+      res,
+      {
+        includedDocTypes: settings.emergencyConfig.includedDocTypes,
+        primaryContact: settings.emergencyConfig.primaryContact,
+        secondaryContact: settings.emergencyConfig.secondaryContact,
+        updatedAt: settings.updatedAt?.toISOString?.() || new Date().toISOString(),
+      },
+      'Emergency access configuration updated'
+    );
   } catch (error) {
     next(error);
   }
@@ -724,7 +845,16 @@ export const clearEmergencyConfig = async (
     settings.markModified('emergencyConfig');
     await settings.save();
 
-    sendSuccess(res, settings.emergencyConfig, 'Emergency access information deleted');
+    sendSuccess(
+      res,
+      {
+        includedDocTypes: [],
+        primaryContact: '',
+        secondaryContact: '',
+        updatedAt: settings.updatedAt?.toISOString?.() || new Date().toISOString(),
+      },
+      'Emergency access information deleted'
+    );
   } catch (error) {
     next(error);
   }

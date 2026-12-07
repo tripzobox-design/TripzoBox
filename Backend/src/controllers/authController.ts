@@ -20,6 +20,7 @@ import { AuthRequest } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail, latestEmailDispatches } from '../services/emailService.js';
 import { sendPhoneOtp } from '../services/smsService.js';
 import { getAuthSettings, isGoogleAuthEnabledOnInit } from '../services/authSettingsService.js';
+import { syncFollowCounts } from './followController.js';
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   GoogleOAuthError,
@@ -259,7 +260,16 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
     sendError(res, 'Unauthenticated', 401);
     return;
   }
-  sendSuccess(res, { user: req.user.toSafeUser() });
+  const followCounts = await syncFollowCounts(req.user.id).catch(() => null);
+  const safeUser = req.user.toSafeUser();
+  if (followCounts) {
+    safeUser.stats = {
+      ...(safeUser.stats || { trips: 0, stories: 0, followers: 0, following: 0 }),
+      followers: followCounts.followers,
+      following: followCounts.following,
+    };
+  }
+  sendSuccess(res, { user: safeUser });
 };
 
 export const updateProfile = async (

@@ -163,7 +163,14 @@ export const DiaryProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [entries, isLoggedIn, user?.id]);
 
   useEffect(() => {
-    safeStorage.setJSON('tripzobox_stories', stories);
+    try {
+      const serialized = JSON.stringify(stories);
+      if (serialized.length < 400_000) {
+        safeStorage.setItem('tripzobox_stories', serialized);
+      } else {
+        safeStorage.removeItem('tripzobox_stories');
+      }
+    } catch {}
   }, [stories]);
 
   const addEntry = (entryData: Omit<DiaryEntry, 'id' | 'userId' | 'isPublished'>): DiaryEntry => {

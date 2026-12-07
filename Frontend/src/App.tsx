@@ -58,6 +58,7 @@ const DestinationDetailPage = lazyNamed(() => import('./pages/DestinationDetailP
 const CreateDestinationPage = lazyNamed(() => import('./pages/CreateDestinationPage'), 'CreateDestinationPage');
 const DashboardPage = lazyNamed(() => import('./pages/DashboardPage'), 'DashboardPage');
 const AccountSecurityPage = lazyNamed(() => import('./pages/AccountSecurityPage'), 'AccountSecurityPage');
+const UserProfilePage = lazyNamed(() => import('./pages/UserProfilePage'), 'UserProfilePage');
 const NotFoundPage = lazyNamed(() => import('./pages/NotFoundPage'), 'NotFoundPage');
 
 // Admin Pages (Lazy Code-Split — never downloaded by regular visitors)
@@ -184,6 +185,7 @@ export const AppRoutes: React.FC = () => (
           <Route path="profile" element={<AccountSecurityPage initialTab="profile" />} />
           <Route path="profile/settings" element={<AccountSecurityPage initialTab="security" />} />
           <Route path="account-security" element={<AccountSecurityPage initialTab="security" />} />
+          <Route path="users/:userId" element={<UserProfilePage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="explore" element={<ExplorePage />} />
@@ -199,6 +201,7 @@ export const AppRoutes: React.FC = () => (
         <Route path="/stories" element={<Navigate to="/app/diary?tab=travel-stories" replace />} />
         <Route path="/stories/create" element={<CreateStoryPage />} />
         <Route path="/stories/:storySlug" element={<StoryDetailPage />} />
+        <Route path="/users/:userId" element={<UserProfilePage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/community-rules" element={<CommunityRulesPage />} />
