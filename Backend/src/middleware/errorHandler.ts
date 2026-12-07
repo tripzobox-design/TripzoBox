@@ -65,7 +65,16 @@ export const errorHandler = (
   const message = err.message || 'Internal server error';
 
   if (config.nodeEnv !== 'test') {
-    console.error('[Error Handler]', err);
+    console.error(
+      '[Error Handler]',
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        method: req.method,
+        path: req.originalUrl,
+        statusCode,
+        message,
+      })
+    );
   }
 
   sendError(

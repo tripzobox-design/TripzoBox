@@ -13,9 +13,11 @@ import {
   UpdateAdminAuthSettingsInput,
 } from '../types/admin';
 import { User, Trip, UserReportItem } from '../types';
-import { resolveApiBaseUrl } from './api';
+import { resolveApiBaseUrl, warmBackend } from './api';
 
 const BASE_URL = resolveApiBaseUrl();
+const ADMIN_TIMEOUT_MS = 45_000;
+const ADMIN_RETRY_DELAYS_MS = [1500, 3000];
 
 export class AdminApiError extends Error {
   statusCode: number;
@@ -30,8 +32,13 @@ export class AdminApiError extends Error {
 
 async function adminRequest<T = any>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  attempt = 0
 ): Promise<{ success: boolean; data: T; message?: string }> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new AdminApiError('You appear to be offline. Check your internet connection.', 503);
+  }
+
   // Check admin specific token first, then fall back to generic token
   const token = localStorage.getItem('tripzobox_admin_token') || localStorage.getItem('tripzobox_token');
   const headers = new Headers(options.headers || {});
@@ -47,24 +54,24 @@ async function adminRequest<T = any>(
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${BASE_URL}${cleanEndpoint}`;
   const method = (options.method || 'GET').toUpperCase();
+  const canRetryColdStart =
+    (method === 'GET' || method === 'HEAD' || (method === 'POST' && cleanEndpoint === '/admin/auth/login')) &&
+    attempt < ADMIN_RETRY_DELAYS_MS.length;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 25000) : undefined;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), ADMIN_TIMEOUT_MS) : undefined;
 
   try {
-    let response = await fetch(url, {
+    const response = await fetch(url, {
       ...options,
       headers,
       credentials: 'include',
       ...(controller ? { signal: controller.signal } : {}),
     });
 
-    if ((response.status === 502 || response.status === 503 || response.status === 504) && (method === 'GET' || method === 'HEAD')) {
-      await new Promise((r) => window.setTimeout(r, 1200));
-      response = await fetch(url, {
-        ...options,
-        headers,
-        credentials: 'include',
-      });
+    if ((response.status === 408 || response.status === 502 || response.status === 503 || response.status === 504) && canRetryColdStart) {
+      warmBackend();
+      await new Promise((r) => window.setTimeout(r, ADMIN_RETRY_DELAYS_MS[attempt]));
+      return adminRequest<T>(endpoint, options, attempt + 1);
     }
 
     const json = await response.json().catch(() => null);
@@ -77,8 +84,13 @@ async function adminRequest<T = any>(
     return json;
   } catch (err: any) {
     if (err instanceof AdminApiError) throw err;
+    if (canRetryColdStart && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      warmBackend();
+      await new Promise((r) => window.setTimeout(r, ADMIN_RETRY_DELAYS_MS[attempt]));
+      return adminRequest<T>(endpoint, options, attempt + 1);
+    }
     if (err?.name === 'AbortError') {
-      throw new AdminApiError('Admin request timed out due to a slow connection.', 408);
+      throw new AdminApiError('Admin request timed out while waiting for server startup. Please try again.', 408);
     }
     throw new AdminApiError(err.message || 'Unable to connect to TripzoBox API Server', 503);
   } finally {

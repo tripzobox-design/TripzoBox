@@ -11,6 +11,10 @@ import { config } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { sendSuccess, sendError } from './utils/response.js';
 import { MediaAsset } from './models/MediaAsset.js';
+import { Destination } from './models/Destination.js';
+import { Trip } from './models/Trip.js';
+import { User } from './models/User.js';
+import { serveInlineDataUriImage } from './utils/inlineMedia.js';
 import {
   buildImageVariant,
   getVariantCachePath,
@@ -120,6 +124,107 @@ export const createApp = (): Express => {
     '.gif': 'image/gif',
     '.pdf': 'application/pdf',
   };
+
+  const stripImgExt = (raw: string) => raw.trim().replace(/\.(?:webp|jpg|jpeg|png)$/i, '');
+
+  // Serve compressed cached image variants for legacy inline Base64 data URIs stored on existing Atlas docs
+  app.get('/uploads/inline/destination/:id', async (req: Request, res: Response, next) => {
+    try {
+      const destId = stripImgExt(req.params.id || '');
+      if (!destId) {
+        sendError(res, 'Destination ID required', 400);
+        return;
+      }
+      const dest = await Destination.findOne({ $or: [{ id: destId }, { slug: destId }] })
+        .select('imageUrl galleryImages createdBy.avatarUrl isPublic')
+        .lean();
+      if (!dest || dest.isPublic === false) {
+        sendError(res, 'Image not found', 404);
+        return;
+      }
+      const field = String(req.query.field || 'image');
+      let targetVal: unknown = dest.imageUrl;
+      if (field === 'avatar') {
+        targetVal = dest.createdBy?.avatarUrl;
+      } else if (field === 'gallery') {
+        const idx = Math.max(0, parseInt(String(req.query.idx || '0'), 10) || 0);
+        targetVal = dest.galleryImages?.[idx];
+      }
+      if (await serveInlineDataUriImage(req, res, `dest_${destId}_${field}`, targetVal, 800)) {
+        return;
+      }
+      if (typeof targetVal === 'string' && targetVal.trim() && !targetVal.trim().startsWith('data:')) {
+        res.redirect(302, targetVal.trim());
+        return;
+      }
+      sendError(res, 'Image not found', 404);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/uploads/inline/trip/:id', async (req: Request, res: Response, next) => {
+    try {
+      const tripId = stripImgExt(req.params.id || '');
+      if (!tripId) {
+        sendError(res, 'Trip ID required', 400);
+        return;
+      }
+      const trip = await Trip.findOne({ id: tripId })
+        .select('coverImageUrl galleryImages leader.avatarUrl roomType')
+        .lean();
+      if (!trip) {
+        sendError(res, 'Image not found', 404);
+        return;
+      }
+      const field = String(req.query.field || 'cover');
+      const idx = Math.max(0, parseInt(String(req.query.idx || '0'), 10) || 0);
+      let targetVal: unknown = trip.coverImageUrl || trip.galleryImages?.[0];
+      if (field === 'leader') {
+        targetVal = trip.leader?.avatarUrl;
+      } else if (field === 'gallery') {
+        targetVal = trip.galleryImages?.[idx] || trip.coverImageUrl;
+      }
+      const defaultW = field === 'leader' ? 240 : 800;
+      if (await serveInlineDataUriImage(req, res, `trip_${tripId}_${field}_${idx}`, targetVal, defaultW)) {
+        return;
+      }
+      if (typeof targetVal === 'string' && targetVal.trim() && !targetVal.trim().startsWith('data:')) {
+        res.redirect(302, targetVal.trim());
+        return;
+      }
+      sendError(res, 'Image not found', 404);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/uploads/inline/user/:id', async (req: Request, res: Response, next) => {
+    try {
+      const userId = stripImgExt(req.params.id || '');
+      if (!userId) {
+        sendError(res, 'User ID required', 400);
+        return;
+      }
+      const u = await User.findOne({ id: userId, isDeleted: { $ne: true } })
+        .select('avatarUrl')
+        .lean();
+      if (!u || !u.avatarUrl) {
+        sendError(res, 'Avatar not found', 404);
+        return;
+      }
+      if (await serveInlineDataUriImage(req, res, `user_${userId}`, u.avatarUrl, 240)) {
+        return;
+      }
+      if (!u.avatarUrl.startsWith('data:')) {
+        res.redirect(302, u.avatarUrl);
+        return;
+      }
+      sendError(res, 'Avatar not found', 404);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   // Serve responsive/compressed image variants on demand (?w=400&fmt=webp&q=78) or disk static assets
   const staticUploadsMiddleware = express.static(config.uploadDir, {
@@ -320,23 +425,7 @@ export const createApp = (): Express => {
     }
   });
 
-  // Root endpoint for platform readiness / Render default health checks
-  app.get('/', (req: Request, res: Response) => {
-    const dbConnected = mongoose.connection.readyState === 1;
-    sendSuccess(
-      res,
-      {
-        service: 'TripzoBox API Server',
-        status: dbConnected ? 'healthy' : 'starting',
-        database: dbConnected ? 'connected' : 'connecting',
-        timestamp: new Date().toISOString(),
-      },
-      'TripzoBox API Server Running'
-    );
-  });
-
-  // Health check endpoint (Readiness: requires active database connection)
-  app.get('/health', (req: Request, res: Response) => {
+  const buildHealthSnapshot = () => {
     const isDbConnected = mongoose.connection.readyState === 1;
     const dbStatusMap: Record<number, string> = {
       0: 'disconnected',
@@ -345,15 +434,46 @@ export const createApp = (): Express => {
       3: 'disconnecting',
     };
     const databaseStatus = dbStatusMap[mongoose.connection.readyState] || 'unknown';
+    return {
+      isDbConnected,
+      databaseStatus,
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
+  };
+
+  // Root endpoint for platform readiness / Render default health checks
+  app.get('/', (req: Request, res: Response) => {
+    const { isDbConnected, databaseStatus, uptimeSeconds, timestamp } = buildHealthSnapshot();
+    sendSuccess(
+      res,
+      {
+        service: 'TripzoBox API Server',
+        ready: isDbConnected,
+        status: isDbConnected ? 'healthy' : 'starting',
+        database: databaseStatus,
+        uptimeSeconds,
+        timestamp,
+      },
+      'TripzoBox API Server Running'
+    );
+  });
+
+  // Health check endpoint (Readiness: requires active database connection)
+  const respondHealth = (req: Request, res: Response) => {
+    const { isDbConnected, databaseStatus, uptimeSeconds, timestamp } = buildHealthSnapshot();
 
     if (!isDbConnected) {
       res.status(503).json({
         success: false,
         message: 'TripzoBox API Server Degraded - Database not ready',
         data: {
+          ready: false,
           status: 'degraded',
           database: databaseStatus,
-          timestamp: new Date().toISOString(),
+          uptimeSeconds,
+          version: '1.0.0',
+          timestamp,
         },
       });
       return;
@@ -362,13 +482,18 @@ export const createApp = (): Express => {
     sendSuccess(
       res,
       {
+        ready: true,
         status: 'healthy',
         database: 'connected',
-        timestamp: new Date().toISOString(),
+        uptimeSeconds,
+        version: '1.0.0',
+        timestamp,
       },
       'TripzoBox API Server OK'
     );
-  });
+  };
+
+  app.get('/health', respondHealth);
 
   // SEO Endpoints for crawlers querying API root
   app.get('/robots.txt', (req: Request, res: Response) => {
@@ -394,9 +519,7 @@ export const createApp = (): Express => {
 
   // Mount API v1 routes
   const apiV1 = express.Router();
-  apiV1.get('/health', (req: Request, res: Response) => {
-    sendSuccess(res, { status: 'healthy', version: '1.0.0' }, 'TripzoBox API v1 Operational');
-  });
+  apiV1.get('/health', respondHealth);
 
   apiV1.use('/auth', authRoutes);
   apiV1.use('/trips', tripRoutes);

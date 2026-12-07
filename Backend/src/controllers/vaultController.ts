@@ -762,28 +762,92 @@ export const updateEmergencyConfig = async (
       secondaryContact: '',
     };
 
-    const includedDocTypes: string[] = Array.isArray(req.body?.includedDocTypes)
-      ? Array.from(
-          new Set<string>(
-            req.body.includedDocTypes
-              .map((doc: unknown) => (typeof doc === 'string' ? doc.trim() : ''))
-              .filter((doc: string): doc is string => Boolean(doc))
-          )
+    const ALLOWED_EMERGENCY_DOC_TYPES = new Set([
+      'ID Card',
+      'Passport',
+      'Flight Tickets',
+      'Hotel Bookings',
+      'Travel Insurance',
+      'Medical & Emergency',
+      'Visa',
+      'Other Document',
+    ]);
+
+    const body = req.body || {};
+
+    if (body.includedDocTypes !== undefined && !Array.isArray(body.includedDocTypes)) {
+      sendError(res, 'Selected emergency documents must be a valid list.', 400);
+      return;
+    }
+
+    if (body.includedDocumentIds !== undefined) {
+      if (!Array.isArray(body.includedDocumentIds)) {
+        sendError(res, 'includedDocumentIds must be an array.', 400);
+        return;
+      }
+      const requestedIds = Array.from(
+        new Set(
+          body.includedDocumentIds
+            .map((id: unknown) => (typeof id === 'string' ? id.trim() : ''))
+            .filter(Boolean)
         )
-      : Array.isArray(existingConfig.includedDocTypes)
+      );
+      if (requestedIds.length > 0) {
+        const ownedDocs = await VaultDocument.find({
+          userId: req.user.id,
+          id: { $in: requestedIds },
+        }).select('id');
+        if (ownedDocs.length !== requestedIds.length) {
+          sendError(res, 'One or more selected documents do not belong to your account.', 403);
+          return;
+        }
+      }
+    }
+
+    if (body.primaryContact !== undefined && typeof body.primaryContact !== 'string') {
+      sendError(res, 'Primary emergency contact must be text.', 400);
+      return;
+    }
+
+    if (body.secondaryContact !== undefined && typeof body.secondaryContact !== 'string') {
+      sendError(res, 'Secondary emergency contact must be text.', 400);
+      return;
+    }
+
+    let includedDocTypes: string[];
+    if (body.includedDocTypes !== undefined) {
+      const cleanedDocs: string[] = [];
+      for (const rawDoc of body.includedDocTypes) {
+        if (typeof rawDoc !== 'string' || !rawDoc.trim()) {
+          sendError(res, 'Emergency document selection contains an empty or invalid entry.', 400);
+          return;
+        }
+        const normalizedDoc = rawDoc.trim();
+        if (!ALLOWED_EMERGENCY_DOC_TYPES.has(normalizedDoc)) {
+          sendError(res, `Unsupported emergency document category: ${normalizedDoc}`, 400);
+          return;
+        }
+        if (!cleanedDocs.includes(normalizedDoc)) {
+          cleanedDocs.push(normalizedDoc);
+        }
+      }
+      includedDocTypes = cleanedDocs;
+    } else {
+      includedDocTypes = Array.isArray(existingConfig.includedDocTypes)
         ? existingConfig.includedDocTypes
         : [];
+    }
 
     const primaryContact =
-      typeof req.body?.primaryContact === 'string'
-        ? req.body.primaryContact.trim()
+      body.primaryContact !== undefined
+        ? body.primaryContact.trim()
         : typeof existingConfig.primaryContact === 'string'
           ? existingConfig.primaryContact
           : '';
 
     const secondaryContact =
-      typeof req.body?.secondaryContact === 'string'
-        ? req.body.secondaryContact.trim()
+      body.secondaryContact !== undefined
+        ? body.secondaryContact.trim()
         : typeof existingConfig.secondaryContact === 'string'
           ? existingConfig.secondaryContact
           : '';

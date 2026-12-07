@@ -179,24 +179,37 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const { pathname } = useLocation();
   const loadedVaultUserRef = useRef<string>('');
+  const activeVaultUserIdRef = useRef<string>('');
+
+  const sanitizeDocsForStorage = (docs: VaultDocument[]): VaultDocument[] =>
+    docs.map((doc) => ({
+      ...doc,
+      fileUrl: doc.fileUrl?.startsWith('data:') ? undefined : doc.fileUrl,
+      thumbnailUrl: doc.thumbnailUrl?.startsWith('data:') ? undefined : doc.thumbnailUrl,
+    }));
 
   // Sync Vault data lazily only when visiting Vault / Profile / Security routes (avoids 6 global API calls on Explore/Trips)
   useEffect(() => {
     let active = true;
+    const currentUserId = isLoggedIn && user?.id ? user.id : '';
 
-    if (!isLoggedIn || !user?.id) {
+    if (activeVaultUserIdRef.current !== currentUserId) {
+      activeVaultUserIdRef.current = currentUserId;
       loadedVaultUserRef.current = '';
       offlineSessionRef.current = null;
       setUnlockedOfflineEmergency(null);
       setOfflineSyncConflict(null);
       setOfflineEmergencyMeta({ enabled: false, lastSyncedAt: null, hasPendingOfflineUpdate: false });
-      purgeLegacyPlaintextEmergencyStorage();
-      setDocuments([]);
       setEmergencyContacts([]);
-      setTrustedContacts([]);
+      setEmergencyAccessConfig(DEFAULT_EMERGENCY_CONFIG);
       setSharedAccessRecords([]);
       setSharedWithMe([]);
-      setEmergencyAccessConfig(DEFAULT_EMERGENCY_CONFIG);
+    }
+
+    if (!currentUserId) {
+      purgeLegacyPlaintextEmergencyStorage();
+      setDocuments([]);
+      setTrustedContacts([]);
       setSecuritySettings(DEFAULT_SECURITY_SETTINGS);
       setOfflineAccessSettings(DEFAULT_OFFLINE_ACCESS);
       return;
@@ -311,7 +324,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!isLoggedIn || !user?.id) return;
-    safeStorage.setJSON(scopedKey('tripzobox_vault_documents', user.id), documents);
+    safeStorage.setJSON(
+      scopedKey('tripzobox_vault_documents', user.id),
+      sanitizeDocsForStorage(documents)
+    );
   }, [documents, isLoggedIn, user?.id]);
 
   // Note: emergencyContacts & emergencyAccessConfig are intentionally NOT persisted to plaintext localStorage.
@@ -432,15 +448,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const next = documents.map((doc) => (doc.id === id ? { ...doc, ...fileUpdates } : doc));
-    try {
-      localStorage.setItem(
-        scopedKey('tripzobox_vault_documents', user.id),
-        JSON.stringify(next)
-      );
-    } catch {
-      await deleteVaultFile(fileKey);
-      throw new Error('Device storage is full. Free some browser storage and try again.');
-    }
+    safeStorage.setJSON(
+      scopedKey('tripzobox_vault_documents', user.id),
+      sanitizeDocsForStorage(next)
+    );
     setDocuments(next);
     await vaultApi.updateDocument(id, fileUpdates).catch(() => {});
     if (previousKey?.startsWith(`${user.id}:`)) {
@@ -484,15 +495,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isVerified: doc.isVerified ?? false,
     };
     const next = [newDoc, ...documents];
-    try {
-      localStorage.setItem(
-        scopedKey('tripzobox_vault_documents', user.id),
-        JSON.stringify(next)
-      );
-    } catch {
-      await deleteVaultFile(fileKey);
-      throw new Error('Device storage is full. Free some browser storage and try again.');
-    }
+    safeStorage.setJSON(
+      scopedKey('tripzobox_vault_documents', user.id),
+      sanitizeDocsForStorage(next)
+    );
     setDocuments(next);
     await vaultApi.createDocument(newDoc).catch(() => {});
     void navigator.storage?.persist?.().catch(() => {});

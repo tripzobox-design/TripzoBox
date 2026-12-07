@@ -169,12 +169,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     safeStorage.setItem('tripzobox_auth_status', isLoggedIn ? 'true' : 'false');
   }, [isLoggedIn]);
 
+  const switchAccountOfflineCleanup = (nextUserId?: string) => {
+    const prevId = user?.id;
+    if (prevId && nextUserId && prevId !== nextUserId) {
+      purgeLegacyPlaintextEmergencyStorage(prevId);
+      void deleteOfflineEmergencyRecord(prevId);
+    }
+  };
+
   const login = async (emailOrPhone?: string, password?: string): Promise<boolean> => {
     try {
       if (emailOrPhone) {
         const data = await authApi.login(emailOrPhone, password);
         if (data?.user) {
-          setUser(sanitizeUser(data.user));
+          const sanitized = sanitizeUser(data.user);
+          switchAccountOfflineCleanup(sanitized.id);
+          setUser(sanitized);
         }
       }
       setIsLoggedIn(true);
@@ -201,7 +211,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         securityAnswer,
       });
       if (data?.user) {
-        setUser(sanitizeUser(data.user));
+        const sanitized = sanitizeUser(data.user);
+        switchAccountOfflineCleanup(sanitized.id);
+        setUser(sanitized);
       }
       setIsLoggedIn(true);
       return data || true;
@@ -258,6 +270,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       resolvedUser = serverUser;
     }
     const sanitized = sanitizeUser(resolvedUser);
+    switchAccountOfflineCleanup(sanitized.id);
     setUser(sanitized);
     setIsLoggedIn(true);
     safeStorage.setJSON('tripzobox_user', sanitized);
@@ -279,7 +292,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         avatarUrl,
       });
       if (data?.user) {
-        setUser(sanitizeUser(data.user));
+        const sanitized = sanitizeUser(data.user);
+        switchAccountOfflineCleanup(sanitized.id);
+        setUser(sanitized);
       }
       setIsLoggedIn(true);
       return true;
@@ -312,7 +327,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (serverUser) {
         const sanitized = sanitizeUser(serverUser);
         setUser(sanitized);
-        localStorage.setItem('tripzobox_user', JSON.stringify(sanitized));
+        safeStorage.setJSON('tripzobox_user', sanitized);
       }
     } catch (err) {
       console.warn('[AuthContext] Failed to refresh user profile:', err);

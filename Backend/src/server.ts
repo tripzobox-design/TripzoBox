@@ -21,6 +21,11 @@ const startServer = async (): Promise<void> => {
       console.log(`====================================================`);
     });
 
+    // Prevent slow/stalled clients from holding sockets open indefinitely
+    server.requestTimeout = 50_000;
+    server.headersTimeout = 55_000;
+    server.keepAliveTimeout = 65_000;
+
     server.on('error', (error: NodeJS.ErrnoException) => {
       console.error('[Server] HTTP server error:', error);
       process.exit(1);
@@ -50,6 +55,28 @@ const startServer = async (): Promise<void> => {
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));
     process.on('SIGINT', () => shutdown('SIGINT'));
+
+    process.on('unhandledRejection', (reason: any) => {
+      console.error(
+        '[Server] Unhandled promise rejection:',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          message: reason?.message || String(reason),
+        })
+      );
+    });
+
+    process.on('uncaughtException', (err: Error) => {
+      console.error(
+        '[Server] Uncaught exception:',
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          name: err?.name,
+          message: err?.message || String(err),
+        })
+      );
+      void shutdown('uncaughtException');
+    });
 
     // Connect to MongoDB after HTTP listener starts
     try {

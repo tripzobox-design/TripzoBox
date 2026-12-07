@@ -9,6 +9,85 @@ import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { sendTripAcceptedEmail } from '../services/emailService.js';
 import { escapeRegex } from '../utils/regex.js';
+import { mongoInlineProjectExpr, persistDataUriToMediaAsset } from '../utils/inlineMedia.js';
+
+const buildTripListProjection = (includePrivateFields = false) => ({
+  _id: 1,
+  id: 1,
+  name: 1,
+  destination: 1,
+  startCity: 1,
+  startDate: 1,
+  endDate: 1,
+  durationDays: 1,
+  budgetPerPerson: 1,
+  tripType: 1,
+  preferences: 1,
+  description: 1,
+  highlights: 1,
+  maxMembers: 1,
+  spotsLeft: 1,
+  difficulty: 1,
+  inclusions: 1,
+  languages: 1,
+  travelStyle: 1,
+  status: 1,
+  roomType: 1,
+  badge: 1,
+  tags: 1,
+  rating: 1,
+  reviewCount: 1,
+  organizerName: 1,
+  savedBy: 1,
+  itinerary: 1,
+  createdAt: 1,
+  updatedAt: 1,
+  ...(includePrivateFields ? { rules: 1, roomCode: 1 } : {}),
+  coverImageUrl: mongoInlineProjectExpr('$coverImageUrl', {
+    $concat: ['/uploads/inline/trip/', '$id', '.webp'],
+  }),
+  galleryImages: {
+    $map: {
+      input: {
+        $range: [0, { $min: [4, { $size: { $ifNull: ['$galleryImages', []] } }] }],
+      },
+      as: 'idx',
+      in: {
+        $let: {
+          vars: { g: { $arrayElemAt: ['$galleryImages', '$$idx'] } },
+          in: mongoInlineProjectExpr('$$g', {
+            $concat: ['/uploads/inline/trip/', '$id', '.webp?field=gallery&idx=', { $toString: '$$idx' }],
+          }),
+        },
+      },
+    },
+  },
+  leader: {
+    id: '$leader.id',
+    name: '$leader.name',
+    username: '$leader.username',
+    city: '$leader.city',
+    avatarUrl: mongoInlineProjectExpr('$leader.avatarUrl', {
+      $concat: ['/uploads/inline/trip/', '$id', '.webp?field=leader'],
+    }),
+  },
+  members: {
+    $map: {
+      input: { $ifNull: ['$members', []] },
+      as: 'm',
+      in: {
+        _id: '$$m._id',
+        id: '$$m.id',
+        name: '$$m.name',
+        role: '$$m.role',
+        city: '$$m.city',
+        avatarUrl: mongoInlineProjectExpr('$$m.avatarUrl', {
+          $concat: ['/uploads/inline/user/', '$$m.id', '.webp'],
+        }),
+      },
+    },
+  },
+});
 
 export const getTrips = async (
   req: AuthRequest,
@@ -200,12 +279,13 @@ export const getTrips = async (
     const skip = (pageNum - 1) * limitNum;
 
     const [trips, total] = await Promise.all([
-      Trip.find(query)
-        .select('-__v -roomCode -leader.email -leader.phone -members.email')
-        .sort(sortQuery)
-        .skip(skip)
-        .limit(limitNum)
-        .lean(),
+      Trip.aggregate([
+        { $match: query },
+        { $sort: sortQuery },
+        { $skip: skip },
+        { $limit: limitNum },
+        { $project: buildTripListProjection(false) },
+      ]),
       Trip.countDocuments(query),
     ]);
 
@@ -242,12 +322,15 @@ export const getMyTrips = async (
       return;
     }
 
-    const myTrips = await Trip.find({
-      $or: [{ 'leader.id': req.user.id }, { 'members.id': req.user.id }],
-    })
-      .select('-__v')
-      .sort({ createdAt: -1 })
-      .lean();
+    const myTrips = await Trip.aggregate([
+      {
+        $match: {
+          $or: [{ 'leader.id': req.user.id }, { 'members.id': req.user.id }],
+        },
+      },
+      { $sort: { createdAt: -1 } },
+      { $project: buildTripListProjection(true) },
+    ]);
 
     sendSuccess(res, myTrips, 'User trips retrieved successfully');
   } catch (error) {
@@ -266,9 +349,10 @@ export const getSavedTrips = async (
       return;
     }
 
-    const saved = await Trip.find({ savedBy: req.user.id })
-      .select('-__v -roomCode -leader.email -leader.phone -members.email')
-      .lean();
+    const saved = await Trip.aggregate([
+      { $match: { savedBy: req.user.id } },
+      { $project: buildTripListProjection(false) },
+    ]);
     const savedIds = saved.map((t) => t.id);
 
     sendSuccess(res, { savedTripIds: savedIds, trips: saved });
@@ -342,7 +426,35 @@ export const getTripById = async (
       }
     }
 
-    sendSuccess(res, trip);
+    const tripObj: any = trip.toObject();
+    if (typeof tripObj.coverImageUrl === 'string' && tripObj.coverImageUrl.toLowerCase().startsWith('data:')) {
+      tripObj.coverImageUrl = `/uploads/inline/trip/${tripObj.id}.webp`;
+    }
+    if (Array.isArray(tripObj.galleryImages)) {
+      tripObj.galleryImages = tripObj.galleryImages.map((img: string, idx: number) =>
+        typeof img === 'string' && img.toLowerCase().startsWith('data:')
+          ? `/uploads/inline/trip/${tripObj.id}.webp?field=gallery&idx=${idx}`
+          : img
+      );
+    }
+    if (
+      tripObj.leader &&
+      typeof tripObj.leader.avatarUrl === 'string' &&
+      tripObj.leader.avatarUrl.toLowerCase().startsWith('data:')
+    ) {
+      tripObj.leader.avatarUrl = `/uploads/inline/trip/${tripObj.id}.webp?field=leader`;
+    }
+    if (Array.isArray(tripObj.members)) {
+      tripObj.members = tripObj.members.map((m: any) => ({
+        ...m,
+        avatarUrl:
+          typeof m.avatarUrl === 'string' && m.avatarUrl.toLowerCase().startsWith('data:')
+            ? `/uploads/inline/user/${m.id}.webp`
+            : m.avatarUrl,
+      }));
+    }
+
+    sendSuccess(res, tripObj);
   } catch (error) {
     next(error);
   }
@@ -520,10 +632,25 @@ export const createTrip = async (
         ? body.id.trim()
         : `trip_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
 
-    const coverImageUrl =
+    const rawCover =
       body.coverImageUrl && typeof body.coverImageUrl === 'string' && body.coverImageUrl.trim()
         ? body.coverImageUrl.trim()
         : 'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=1200&q=80';
+    const coverImageUrl = await persistDataUriToMediaAsset(rawCover, {
+      req,
+      source: 'upload',
+      uploadedBy: req.user.id,
+    });
+    const rawGallery = Array.isArray(body.galleryImages)
+      ? body.galleryImages.map((g: unknown) => (typeof g === 'string' ? g.trim() : '')).filter(Boolean)
+      : [];
+    const galleryImages = await Promise.all(
+      rawGallery.map((g: string) =>
+        g === rawCover
+          ? Promise.resolve(coverImageUrl)
+          : persistDataUriToMediaAsset(g, { req, source: 'upload', uploadedBy: req.user!.id })
+      )
+    );
 
     const description =
       body.description && typeof body.description === 'string' && body.description.trim()
@@ -541,6 +668,9 @@ export const createTrip = async (
       ...body,
       id: tripId,
       coverImageUrl,
+      galleryImages: coverImageUrl
+        ? Array.from(new Set([coverImageUrl, ...galleryImages]))
+        : galleryImages,
       description,
       durationDays,
       itinerary,
@@ -710,20 +840,32 @@ export const updateTrip = async (
     }
 
     if (Array.isArray(body.galleryImages) || typeof body.coverImageUrl === 'string') {
-      const nextGallery = Array.isArray(body.galleryImages)
+      const rawGallery: string[] = Array.isArray(body.galleryImages)
         ? Array.from(
-            new Set(
+            new Set<string>(
               body.galleryImages
                 .map((u: unknown) => (typeof u === 'string' ? u.trim() : ''))
-                .filter(Boolean)
+                .filter((u: string): u is string => Boolean(u))
             )
           )
         : Array.isArray(trip.galleryImages)
           ? [...trip.galleryImages]
           : [];
+      const nextGallery = await Promise.all(
+        rawGallery.map((g: string) =>
+          persistDataUriToMediaAsset(g, { req, source: 'upload', uploadedBy: req.user!.id })
+        )
+      );
 
-      const incomingCover =
+      const rawIncomingCover =
         typeof body.coverImageUrl === 'string' ? body.coverImageUrl.trim() : trip.coverImageUrl;
+      const incomingCover = rawIncomingCover
+        ? await persistDataUriToMediaAsset(rawIncomingCover, {
+            req,
+            source: 'upload',
+            uploadedBy: req.user!.id,
+          })
+        : '';
 
       const resolvedCover = incomingCover || nextGallery[0] || '';
       trip.coverImageUrl = resolvedCover;

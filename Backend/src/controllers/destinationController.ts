@@ -3,6 +3,7 @@ import { Destination } from '../models/Destination.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { escapeRegex } from '../utils/regex.js';
+import { mongoInlineProjectExpr, persistDataUriToMediaAsset } from '../utils/inlineMedia.js';
 
 export const getDestinations = async (
   req: AuthRequest,
@@ -49,12 +50,44 @@ export const getDestinations = async (
     const skip = (pageNum - 1) * limitNum;
 
     const [destinations, total] = await Promise.all([
-      Destination.find(query)
-        .select('-__v -longDescription -galleryImages')
-        .sort(sort)
-        .skip(skip)
-        .limit(limitNum)
-        .lean(),
+      Destination.aggregate([
+        { $match: query },
+        { $sort: sort },
+        { $skip: skip },
+        { $limit: limitNum },
+        {
+          $project: {
+            _id: 1,
+            id: 1,
+            slug: 1,
+            name: 1,
+            state: 1,
+            category: 1,
+            shortDescription: 1,
+            bestTimeToVisit: 1,
+            topAttractions: 1,
+            isHiddenSpot: 1,
+            isPublic: 1,
+            rating: 1,
+            reviewCount: 1,
+            estimatedCostPerDay: 1,
+            badge: 1,
+            tags: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            imageUrl: mongoInlineProjectExpr('$imageUrl', {
+              $concat: ['/uploads/inline/destination/', '$id', '.webp'],
+            }),
+            createdBy: {
+              id: '$createdBy.id',
+              name: '$createdBy.name',
+              avatarUrl: mongoInlineProjectExpr('$createdBy.avatarUrl', {
+                $concat: ['/uploads/inline/destination/', '$id', '.webp?field=avatar'],
+              }),
+            },
+          },
+        },
+      ]),
       Destination.countDocuments(query),
     ]);
 
@@ -95,7 +128,26 @@ export const getDestinationBySlug = async (
       return;
     }
 
-    sendSuccess(res, destination);
+    const destObj: any = destination.toObject();
+    if (typeof destObj.imageUrl === 'string' && destObj.imageUrl.toLowerCase().startsWith('data:')) {
+      destObj.imageUrl = `/uploads/inline/destination/${destObj.id}.webp`;
+    }
+    if (Array.isArray(destObj.galleryImages)) {
+      destObj.galleryImages = destObj.galleryImages.map((img: string, idx: number) =>
+        typeof img === 'string' && img.toLowerCase().startsWith('data:')
+          ? `/uploads/inline/destination/${destObj.id}.webp?field=gallery&idx=${idx}`
+          : img
+      );
+    }
+    if (
+      destObj.createdBy &&
+      typeof destObj.createdBy.avatarUrl === 'string' &&
+      destObj.createdBy.avatarUrl.toLowerCase().startsWith('data:')
+    ) {
+      destObj.createdBy.avatarUrl = `/uploads/inline/destination/${destObj.id}.webp?field=avatar`;
+    }
+
+    sendSuccess(res, destObj);
   } catch (error) {
     next(error);
   }
@@ -136,11 +188,22 @@ export const createDestination = async (
         .replace(/(^-|-$)+/g, '') || `spot-${timestamp}`;
     const slug = `${cleanName}-${timestamp.toString().slice(-4)}`;
 
-    const gallery = Array.isArray(body.galleryImages)
+    const rawGallery = Array.isArray(body.galleryImages)
       ? body.galleryImages.filter((u: unknown) => typeof u === 'string' && u.trim().length > 0)
       : [];
-    const primaryImage =
-      (typeof body.imageUrl === 'string' && body.imageUrl.trim()) || gallery[0] || '';
+    const rawPrimaryImage =
+      (typeof body.imageUrl === 'string' && body.imageUrl.trim()) || rawGallery[0] || '';
+
+    const primaryImage = rawPrimaryImage
+      ? await persistDataUriToMediaAsset(rawPrimaryImage, { req, source: 'upload', uploadedBy: req.user.id })
+      : '';
+    const gallery = await Promise.all(
+      rawGallery.map((g: string) =>
+        g === rawPrimaryImage && primaryImage
+          ? Promise.resolve(primaryImage)
+          : persistDataUriToMediaAsset(g, { req, source: 'upload', uploadedBy: req.user!.id })
+      )
+    );
 
     const category = body.category || 'Hidden Spots';
     const newDest = new Destination({

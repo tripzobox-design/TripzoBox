@@ -231,4 +231,51 @@ describe('Travel Vault Emergency Dashboard & Document Date API', () => {
     expect(listRes.status).toBe(200);
     expect(listRes.body.data).toEqual([]);
   });
+
+  it('rejects unsupported doc types, non-string contacts, cross-user document references, and reports 503 on disconnected health check', async () => {
+    const userOne = await createTestUser();
+    const userTwo = await createTestUser();
+
+    const userTwoDoc = await VaultDocument.create({
+      id: `doc_foreign_${Date.now()}`,
+      userId: userTwo.user.id,
+      type: 'Passport',
+      name: 'User Two Passport',
+      visibility: 'private',
+    });
+
+    const badTypeRes = await request(app)
+      .put('/api/v1/vault/emergency-config')
+      .set('Authorization', `Bearer ${userOne.token}`)
+      .send({ includedDocTypes: ['Unknown Hack Category'] });
+    expect(badTypeRes.status).toBe(400);
+
+    const badPrimaryTypeRes = await request(app)
+      .put('/api/v1/vault/emergency-config')
+      .set('Authorization', `Bearer ${userOne.token}`)
+      .send({ primaryContact: 9876543210 });
+    expect(badPrimaryTypeRes.status).toBe(400);
+
+    const foreignDocRes = await request(app)
+      .put('/api/v1/vault/emergency-config')
+      .set('Authorization', `Bearer ${userOne.token}`)
+      .send({
+        includedDocTypes: ['Passport'],
+        includedDocumentIds: [userTwoDoc.id],
+      });
+    expect(foreignDocRes.status).toBe(403);
+
+    const healthyV1 = await request(app).get('/api/v1/health');
+    expect(healthyV1.status).toBe(200);
+    expect(healthyV1.body.data.ready).toBe(true);
+    expect(healthyV1.body.data.database).toBe('connected');
+
+    await disconnectDB();
+    const degradedRoot = await request(app).get('/health');
+    const degradedV1 = await request(app).get('/api/v1/health');
+    expect(degradedRoot.status).toBe(503);
+    expect(degradedV1.status).toBe(503);
+    expect(degradedV1.body.data.ready).toBe(false);
+    await connectDB();
+  });
 });
