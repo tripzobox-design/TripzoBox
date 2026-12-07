@@ -6,7 +6,7 @@ import { TripCard } from './TripCard';
 
 export const MemberHome: React.FC = () => {
   const { trips, myTrips, savedTripIds } = useTrips();
-  const [tab, setTab] = useState<'mine' | 'saved' | 'discover'>('mine');
+  const [tab, setTab] = useState<'discover' | 'mine' | 'saved'>('discover');
   const selectedTrips = tab === 'mine' ? myTrips : tab === 'saved'
     ? trips.filter((trip) => savedTripIds.includes(trip.id))
     : trips.filter((trip) => trip.roomType !== 'private' && trip.status !== 'closed');
@@ -19,7 +19,7 @@ export const MemberHome: React.FC = () => {
           <Link to={tab === 'mine' ? '/app/trips/my' : '/trips'} className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><span className="sm:hidden">View all</span><span className="hidden sm:inline">{tab === 'mine' ? 'Manage my trips' : 'Explore trips'}</span><ArrowRight className="w-4 h-4" /></Link>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose trips to show">
-          {([{ id: 'mine', label: 'Joined & hosted' }, { id: 'saved', label: 'Saved trips' }, { id: 'discover', label: 'Discover trips' }] as const).map((item) => (
+          {([{ id: 'discover', label: 'Discover trips' }, { id: 'mine', label: 'Joined & hosted' }, { id: 'saved', label: 'Saved trips' }] as const).map((item) => (
             <button type="button" key={item.id} aria-pressed={tab === item.id} onClick={() => { setTab(item.id); }} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold border transition-colors ${tab === item.id ? 'bg-primary text-white border-primary' : 'bg-white text-text-muted border-border hover:border-primary hover:text-primary'}`}>{item.label}</button>
           ))}
         </div>

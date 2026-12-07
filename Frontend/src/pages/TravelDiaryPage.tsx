@@ -21,8 +21,8 @@ export const TravelDiaryPage: React.FC = () => {
   const { success } = useToast();
 
   const resolveTabFromParam = (paramTab: string | null): DiaryStoriesTab => {
-    if (paramTab === 'travel-stories' || paramTab === 'travel_stories' || paramTab === 'stories') {
-      return 'all';
+    if (paramTab === 'entries' || paramTab === 'diary') {
+      return 'entries';
     }
     if (paramTab === 'mine') {
       return 'mine';
@@ -30,7 +30,7 @@ export const TravelDiaryPage: React.FC = () => {
     if (paramTab === 'published') {
       return 'published';
     }
-    return 'entries';
+    return 'all';
   };
 
   const paramTab = searchParams.get('tab');

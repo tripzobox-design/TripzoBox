@@ -500,7 +500,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
                     } else if (embedded) {
                       setActiveTab('entries');
                     } else {
-                      navigate('/app/diary');
+                      navigate('/app/diary?tab=entries');
                     }
                   }}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs ${activeTab === 'entries'
@@ -623,7 +623,7 @@ export const StoriesPage: React.FC<StoriesPageProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary'))}
+                  onClick={() => (onSelectDiaryEntries ? onSelectDiaryEntries() : navigate('/app/diary?tab=entries'))}
                   className={`px-3.5 sm:px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === 'entries'
                     ? 'bg-[#0D5A46] text-white shadow-xs'
                     : 'bg-white text-gray-600 hover:text-[#0D5A46] border border-gray-200/90 hover:bg-gray-50'

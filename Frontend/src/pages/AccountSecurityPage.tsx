@@ -109,7 +109,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
 
   React.useEffect(() => {
     if (paramTab === 'diary' || initialTab === 'diary') {
-      navigate('/app/diary', { replace: true });
+      navigate('/app/diary?tab=entries', { replace: true });
       return;
     }
     if (paramTab === 'stories' || initialTab === 'stories') {
@@ -125,7 +125,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({
 
   const handleTabChange = (tabId: SettingsTab) => {
     if (tabId === 'diary') {
-      navigate('/app/diary');
+      navigate('/app/diary?tab=entries');
       return;
     }
     if (tabId === 'stories') {
