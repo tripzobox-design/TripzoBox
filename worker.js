@@ -1,6 +1,8 @@
 const BACKEND_ORIGIN = 'https://tripzobox-api.onrender.com';
 
-async function fetchUpstreamWithRetry(targetUrl, request, headers, isIdempotentPublicGet) {
+const GOOGLE_RETRY_DELAYS_MS = [1500, 2500, 4000, 5000];
+
+async function fetchUpstreamWithRetry(targetUrl, request, headers, retryDelays = []) {
   const attempt = () =>
     fetch(targetUrl.toString(), {
       method: request.method,
@@ -9,12 +11,22 @@ async function fetchUpstreamWithRetry(targetUrl, request, headers, isIdempotentP
       redirect: 'manual',
     });
 
-  let upstream = await attempt();
-  if (isIdempotentPublicGet && upstream.status >= 502 && upstream.status <= 504) {
-    await new Promise((r) => setTimeout(r, 1200));
-    upstream = await attempt();
+  let lastError;
+  for (let i = 0; i <= retryDelays.length; i += 1) {
+    try {
+      const upstream = await attempt();
+      if (!(upstream.status >= 502 && upstream.status <= 504) || i === retryDelays.length) {
+        return upstream;
+      }
+    } catch (err) {
+      lastError = err;
+      if (i === retryDelays.length) {
+        throw err;
+      }
+    }
+    await new Promise((r) => setTimeout(r, retryDelays[i]));
   }
-  return upstream;
+  throw lastError || new Error('Upstream unavailable');
 }
 
 async function proxyToBackend(request, url, ctx) {
@@ -24,6 +36,8 @@ async function proxyToBackend(request, url, ctx) {
   headers.set('x-forwarded-host', url.host);
   headers.set('x-forwarded-proto', 'https');
 
+  const isGoogleOAuthStart =
+    request.method === 'GET' && url.pathname === '/api/auth/google';
   const isGoogleBrowserGet =
     request.method === 'GET' &&
     (url.pathname === '/api/auth/google' || url.pathname.startsWith('/api/auth/google/'));
@@ -52,7 +66,7 @@ async function proxyToBackend(request, url, ctx) {
       return cachedResponse;
     }
 
-    const upstream = await fetchUpstreamWithRetry(targetUrl, request, headers, true).catch(() => null);
+    const upstream = await fetchUpstreamWithRetry(targetUrl, request, headers, [1200, 2500]).catch(() => null);
     if (upstream) {
       const respHeaders = new Headers(upstream.headers);
       const cacheControl = respHeaders.get('cache-control') || '';
@@ -87,7 +101,16 @@ async function proxyToBackend(request, url, ctx) {
     }
   }
 
-  const buildErrorResponse = (message) => {
+  const buildGoogleResumeOrErrorResponse = (message, preferResume) => {
+    if (isGoogleOAuthStart && preferResume) {
+      const resumeRedirect = new URL('/login', url.origin);
+      resumeRedirect.searchParams.set('oauth_resume', 'google');
+      const requestedRedirect = url.searchParams.get('redirect');
+      if (requestedRedirect && requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//')) {
+        resumeRedirect.searchParams.set('redirect', requestedRedirect);
+      }
+      return Response.redirect(resumeRedirect.toString(), 302);
+    }
     if (isGoogleBrowserGet) {
       const errorRedirect = new URL('/login', url.origin);
       errorRedirect.searchParams.set('oauth_error', 'auth_failed');
@@ -101,13 +124,17 @@ async function proxyToBackend(request, url, ctx) {
   };
 
   try {
-    const canRetry =
-      (request.method === 'GET' || request.method === 'HEAD') && !isGoogleBrowserGet;
-    const upstream = await fetchUpstreamWithRetry(targetUrl, request, headers, canRetry);
+    const retryDelays = isGoogleOAuthStart
+      ? GOOGLE_RETRY_DELAYS_MS
+      : (request.method === 'GET' || request.method === 'HEAD') && !isGoogleBrowserGet
+        ? [1200, 2500]
+        : [];
+    const upstream = await fetchUpstreamWithRetry(targetUrl, request, headers, retryDelays);
 
     if (isGoogleBrowserGet && upstream.status >= 502) {
-      return buildErrorResponse(
-        'Authentication service is waking up. Please try again in a moment.'
+      return buildGoogleResumeOrErrorResponse(
+        'Authentication service is waking up. Please try again in a moment.',
+        isGoogleOAuthStart
       );
     }
 
@@ -117,8 +144,9 @@ async function proxyToBackend(request, url, ctx) {
       headers: upstream.headers,
     });
   } catch {
-    return buildErrorResponse(
-      'Unable to reach authentication server. Please try again in a moment.'
+    return buildGoogleResumeOrErrorResponse(
+      'Unable to reach authentication server. Please try again in a moment.',
+      isGoogleOAuthStart
     );
   }
 }

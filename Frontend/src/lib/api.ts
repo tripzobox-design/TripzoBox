@@ -180,6 +180,83 @@ export const retryBackendConnection = async (): Promise<boolean> => {
   return activeRetryPromise;
 };
 
+let activeWakePromise: Promise<boolean> | null = null;
+
+/**
+ * Waits for the backend `/health` endpoint to become ready during Render cold starts
+ * using bounded jittered backoff before browser-level OAuth redirects leave the SPA.
+ */
+export const ensureBackendAwake = async (maxWaitMs: number = 55_000): Promise<boolean> => {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notifyConnectionState('device-offline');
+    return false;
+  }
+  if (activeWakePromise) return activeWakePromise;
+
+  activeWakePromise = (async () => {
+    const startedAt = Date.now();
+    const origin = getBackendOrigin();
+    let attempt = 0;
+
+    while (Date.now() - startedAt < maxWaitMs) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        notifyConnectionState('device-offline');
+        return false;
+      }
+
+      const remaining = maxWaitMs - (Date.now() - startedAt);
+      const perAttemptTimeout = Math.min(25_000, Math.max(4_000, remaining));
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller
+        ? window.setTimeout(() => controller.abort(), perAttemptTimeout)
+        : undefined;
+      const slowTimer =
+        attempt === 0
+          ? window.setTimeout(() => notifyConnectionState('waking'), 900)
+          : undefined;
+
+      try {
+        const res = await fetch(`${origin}/health`, {
+          method: 'GET',
+          mode: origin === window.location.origin ? 'same-origin' : 'cors',
+          credentials: 'omit',
+          cache: 'no-store',
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (slowTimer !== undefined) window.clearTimeout(slowTimer);
+        if (timer !== undefined) window.clearTimeout(timer);
+
+        if (res.ok) {
+          notifyConnectionState('idle');
+          return true;
+        }
+        notifyConnectionState('waking');
+      } catch {
+        if (slowTimer !== undefined) window.clearTimeout(slowTimer);
+        if (timer !== undefined) window.clearTimeout(timer);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          notifyConnectionState('device-offline');
+          return false;
+        }
+        notifyConnectionState('waking');
+      }
+
+      if (Date.now() - startedAt >= maxWaitMs) break;
+      const base = Math.min(5000, 1500 + attempt * 1000);
+      await new Promise((r) => window.setTimeout(r, base));
+      attempt += 1;
+    }
+
+    notifyConnectionState('offline');
+    return false;
+  })().finally(() => {
+    activeWakePromise = null;
+  });
+
+  return activeWakePromise;
+};
+
 export class ApiError extends Error {
   statusCode: number;
   errors?: Array<{ field?: string; message: string }>;
@@ -215,6 +292,7 @@ async function executeFetchWithTimeout<T = any>(
   const { timeoutMs = 45000, ...fetchOptions } = options;
   const method = (fetchOptions.method || 'GET').toUpperCase();
   const isIdempotentGet = method === 'GET' || method === 'HEAD';
+  const isSafeColdStartAuthPost = method === 'POST' && endpoint === '/auth/login';
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     notifyConnectionState('device-offline');
@@ -250,7 +328,7 @@ async function executeFetchWithTimeout<T = any>(
       : undefined;
 
   const canRetryAgain = () =>
-    isIdempotentGet &&
+    (isIdempotentGet || isSafeColdStartAuthPost) &&
     attempt < MAX_GET_RETRIES &&
     Date.now() - startedAt < TOTAL_RETRY_BUDGET_MS &&
     (typeof navigator === 'undefined' || navigator.onLine !== false);

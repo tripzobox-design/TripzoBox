@@ -34,6 +34,7 @@ import {
   HelpCircle,
   Key,
   ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 import { Logo } from '../components/ui/Logo';
 import { AuthStepper } from '../components/auth/AuthStepper';
@@ -43,7 +44,14 @@ import { OtpInputGroup } from '../components/auth/OtpInputGroup';
 import { RecoveryCodesGrid } from '../components/auth/RecoveryCodesGrid';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { authApi, configApi, getBackendOrigin, warmBackend } from '../lib/api';
+import {
+  ApiError,
+  authApi,
+  configApi,
+  ensureBackendAwake,
+  getBackendOrigin,
+  warmBackend,
+} from '../lib/api';
 import { SEO } from '../components/common/SEO';
 import { SafeImage } from '../components/common/SafeImage';
 import { Avatar } from '../components/ui/Avatar';
@@ -142,6 +150,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         setIsLoading(false);
+        setWakingNotice('');
       }
     };
     window.addEventListener('pageshow', handlePageShow);
@@ -195,6 +204,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [wakingNotice, setWakingNotice] = useState('');
   const [googleAuthOnlyBanner, setGoogleAuthOnlyBanner] = useState(false);
 
   // Form Inputs: Step 2 (Personal Info)
@@ -302,16 +312,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     return '/app/dashboard';
   };
 
-  // Handle Google OAuth redirect callback (?oauth=google or ?oauth_error=...)
+  // Handle Google OAuth redirect callback (?oauth=google, ?oauth_resume=google, or ?oauth_error=...)
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
     const oauthStatus = searchParams.get('oauth');
+    const oauthResume = searchParams.get('oauth_resume');
     const oauthErrCode = searchParams.get('oauth_error');
     const oauthErrMsg = searchParams.get('message');
 
-    if (!oauthStatus && !oauthErrCode) return;
+    if (!oauthStatus && !oauthErrCode && !oauthResume) return;
     if (handledOAuthSearchRef.current === location.search) return;
     handledOAuthSearchRef.current = location.search;
+
+    if (oauthResume === 'google') {
+      const targetRedirect = searchParams.get('redirect') || undefined;
+      navigate(location.pathname, { replace: true });
+      void startGoogleOAuthWithWakeup(targetRedirect);
+      return;
+    }
 
     if (oauthErrCode) {
       const fallbackMessages: Record<string, string> = {
@@ -333,6 +351,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       };
       const resolvedMsg =
         oauthErrMsg || fallbackMessages[oauthErrCode] || 'Google authentication failed.';
+      if (resolvedMsg.toLowerCase().includes('waking up') || resolvedMsg.toLowerCase().includes('reach authentication')) {
+        warmBackend();
+      }
       setOauthError(resolvedMsg);
       setIsLoading(false);
       error(
@@ -406,15 +427,37 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     if (!validateStep1()) return;
 
     setIsLoading(true);
+    setOauthError('');
 
     if (mode === 'login') {
       setGoogleAuthOnlyBanner(false);
+      const wakingTimer = window.setTimeout(() => {
+        setWakingNotice('Connecting to authentication server — waking up cloud instance (may take 20–45s)...');
+      }, 2000);
       try {
-        await login(emailOrPhone, password);
+        try {
+          await login(emailOrPhone, password);
+        } catch (firstErr: any) {
+          const isColdStartErr =
+            firstErr instanceof ApiError && [408, 502, 503, 504].includes(firstErr.statusCode);
+          if (!isColdStartErr || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            throw firstErr;
+          }
+          setWakingNotice('Waking up authentication server (free cloud tier takes 20–45s)... Retrying login automatically.');
+          const awake = await ensureBackendAwake(45_000);
+          if (!awake) {
+            throw new ApiError('Authentication server is still waking up. Please try again in a moment.', 503);
+          }
+          await login(emailOrPhone, password);
+        }
+        window.clearTimeout(wakingTimer);
+        setWakingNotice('');
         success('Welcome back to Tripzobox!', 'Logged In');
         setIsLoading(false);
         navigate(getRedirectTarget());
       } catch (err: any) {
+        window.clearTimeout(wakingTimer);
+        setWakingNotice('');
         setIsLoading(false);
         const errMsg = err?.message || 'Invalid email or password';
         const isGoogleOnly =
@@ -446,25 +489,54 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     }
   };
 
+  const startGoogleOAuthWithWakeup = async (explicitRedirect?: string) => {
+    if (!authConfig.google) {
+      error('Google Sign-In is currently disabled by administrator.', 'Sign-In Unavailable');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const offlineMsg = 'You appear to be offline. Check your internet connection and try again.';
+      setOauthError(offlineMsg);
+      error(offlineMsg, 'No Internet Connection');
+      return;
+    }
+    setOauthError('');
+    setIsLoading(true);
+    const wakingHintTimer = window.setTimeout(() => {
+      setWakingNotice(
+        'Waking up authentication server (free cloud tier takes 20–45s)... Continuing to Google automatically.'
+      );
+    }, 800);
+    try {
+      const awake = await ensureBackendAwake(55_000);
+      window.clearTimeout(wakingHintTimer);
+      if (!awake) {
+        setIsLoading(false);
+        setWakingNotice('');
+        const msg =
+          'Authentication service is still waking up or temporarily unreachable. Please retry in a moment.';
+        setOauthError(msg);
+        error(msg, 'Connection Error');
+        return;
+      }
+      setWakingNotice('');
+      localStorage.removeItem('tripzobox_token');
+      const targetUrl = authApi.getGoogleAuthUrl(explicitRedirect || getRedirectTarget());
+      window.location.href = targetUrl;
+    } catch (err: any) {
+      window.clearTimeout(wakingHintTimer);
+      setIsLoading(false);
+      setWakingNotice('');
+      const msg = err?.message || 'Unable to initiate Google sign-in. Please try again.';
+      setOauthError(msg);
+      error(msg, 'Connection Error');
+    }
+  };
+
   // Social Auth Handlers
   const handleSocialAuth = async (provider: 'Google' | 'Apple') => {
     if (provider === 'Google') {
-      if (!authConfig.google) {
-        error('Google Sign-In is currently disabled by administrator.', 'Sign-In Unavailable');
-        return;
-      }
-      setOauthError('');
-      setIsLoading(true);
-      try {
-        localStorage.removeItem('tripzobox_token');
-        const targetUrl = authApi.getGoogleAuthUrl(getRedirectTarget());
-        window.location.href = targetUrl;
-      } catch (err: any) {
-        setIsLoading(false);
-        const msg = err?.message || 'Unable to initiate Google sign-in. Please try again.';
-        setOauthError(msg);
-        error(msg, 'Connection Error');
-      }
+      await startGoogleOAuthWithWakeup();
       return;
     }
     // Open interactive OAuth dialog for Apple
@@ -1361,13 +1433,36 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             </div>
           )}
 
+          {wakingNotice && !oauthError && (
+            <div
+              role="status"
+              className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
+            >
+              <Loader2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700 animate-spin" />
+              <span className="flex-1 leading-relaxed">{wakingNotice}</span>
+            </div>
+          )}
+
           {oauthError && (
             <div
               role="alert"
               className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-              <span className="flex-1 leading-relaxed">{oauthError}</span>
+              <div className="flex-1 space-y-2">
+                <p className="leading-relaxed">{oauthError}</p>
+                {authConfig.google && (
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => void handleSocialAuth('Google')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-white text-red-800 hover:bg-red-100/60 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Retry Google Sign-In</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

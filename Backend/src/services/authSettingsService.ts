@@ -113,7 +113,16 @@ export const getAuthSettings = async (forceRefresh = false): Promise<IAuthSettin
       updatedBy: 'system',
     });
 
-    await settings.save();
+    try {
+      await settings.save();
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        settings = await AuthSettings.findOne({ key: 'default_auth_settings' });
+        if (!settings) throw err;
+      } else {
+        throw err;
+      }
+    }
   }
 
   cachedSettings = settings;
