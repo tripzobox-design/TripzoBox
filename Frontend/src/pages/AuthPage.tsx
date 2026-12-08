@@ -432,7 +432,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     if (mode === 'login') {
       setGoogleAuthOnlyBanner(false);
       const wakingTimer = window.setTimeout(() => {
-        setWakingNotice('Connecting to authentication server — waking up cloud instance (may take 20–45s)...');
+        setWakingNotice('Signing you in, please wait a moment...');
       }, 2000);
       try {
         try {
@@ -443,7 +443,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
           if (!isColdStartErr || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
             throw firstErr;
           }
-          setWakingNotice('Waking up authentication server (free cloud tier takes 20–45s)... Retrying login automatically.');
+          setWakingNotice('Connecting to authentication server... Retrying login automatically.');
           const awake = await ensureBackendAwake(45_000);
           if (!awake) {
             throw new ApiError('Authentication server is still waking up. Please try again in a moment.', 503);
@@ -504,7 +504,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     setIsLoading(true);
     const wakingHintTimer = window.setTimeout(() => {
       setWakingNotice(
-        'Waking up authentication server (free cloud tier takes 20–45s)... Continuing to Google automatically.'
+        'Connecting to authentication server... Continuing to Google automatically.'
       );
     }, 800);
     try {

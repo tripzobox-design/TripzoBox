@@ -611,7 +611,7 @@ async function executeFetchWithTimeout<T = any>(
 
     if (isAbort) {
       throw new ApiError(
-        'Server is taking too long to respond (cloud instance may still be waking up). Please click Retry in a moment.',
+        'Server is taking longer than expected to respond. Please click Retry in a moment.',
         408
       );
     }

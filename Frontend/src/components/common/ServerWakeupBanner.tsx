@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, RefreshCw, WifiOff, AlertCircle } from 'lucide-react';
+import { RefreshCw, WifiOff, AlertCircle } from 'lucide-react';
 import {
   BackendConnectionState,
   retryBackendConnection,
@@ -14,7 +14,7 @@ export const ServerWakeupBanner: React.FC = () => {
     return subscribeBackendConnection(setState);
   }, []);
 
-  if (state === 'connected') return null;
+  if (state === 'connected' || state === 'connecting' || state === 'waking') return null;
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -72,38 +72,5 @@ export const ServerWakeupBanner: React.FC = () => {
     );
   }
 
-  if (state === 'connecting') {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        data-connection-state={state}
-        className="w-full px-3 py-1.5 text-xs font-medium flex items-center justify-center gap-2 border-b bg-emerald-50 text-emerald-900 border-emerald-200"
-      >
-        <Loader2 className="w-3.5 h-3.5 text-emerald-700 animate-spin shrink-0" />
-        <span>Connecting to trip server...</span>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      data-connection-state={state}
-      className="w-full px-3 py-1.5 text-xs font-medium flex flex-wrap items-center justify-center gap-2 border-b bg-emerald-50 text-emerald-900 border-emerald-200"
-    >
-      <Loader2 className="w-3.5 h-3.5 text-emerald-700 animate-spin shrink-0" />
-      <span>Waking up server — cloud instance is starting (free tier can take 20–45s)...</span>
-      <button
-        type="button"
-        onClick={() => void handleRetry()}
-        disabled={retrying}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer disabled:opacity-60"
-      >
-        <RefreshCw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} />
-        <span>{retrying ? 'Checking...' : 'Retry'}</span>
-      </button>
-    </div>
-  );
+  return null;
 };
