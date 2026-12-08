@@ -9,6 +9,10 @@ import { Trip } from '../src/models/Trip.js';
 import { WebsiteContent } from '../src/models/WebsiteContent.js';
 import { PlatformSettings } from '../src/models/PlatformSettings.js';
 import { AdminAuditLog } from '../src/models/AdminAuditLog.js';
+import {
+  parseAdminCredentialArgs,
+  updateAdminCredentials,
+} from '../src/scripts/updateAdminCredentials.js';
 
 const app = createApp();
 
@@ -362,5 +366,92 @@ describe('TripzoBox Admin Control Panel — Integration & Security Tests', () =>
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveProperty('files');
     expect(typeof res.body.data.total).toBe('number');
+  });
+
+  it('17. Parses CLI arguments cleanly in both = and space-separated forms', () => {
+    const parsedEq = parseAdminCredentialArgs([
+      '--current-email=old@tripzobox.com',
+      '--email=new@tripzobox.com',
+      '--password=StrongPass!99',
+    ]);
+    expect(parsedEq.currentEmail).toBe('old@tripzobox.com');
+    expect(parsedEq.email).toBe('new@tripzobox.com');
+    expect(parsedEq.password).toBe('StrongPass!99');
+
+    const parsedSpace = parseAdminCredentialArgs([
+      '--email',
+      'spaced@tripzobox.com',
+      '--new-password',
+      'SpacedPass!99',
+      '--role',
+      'admin',
+    ]);
+    expect(parsedSpace.email).toBe('spaced@tripzobox.com');
+    expect(parsedSpace.password).toBe('SpacedPass!99');
+    expect(parsedSpace.role).toBe('admin');
+  });
+
+  it('18. CLI updateAdminCredentials rotates login email & password and revokes prior admin tokens', async () => {
+    const oldCredEmail = `admin_rot_${Date.now()}@tripzobox.com`;
+    const newCredEmail = `admin_new_${Date.now()}@tripzobox.com`;
+    const rotAdmin = await User.create({
+      id: `test_rot_admin_${Date.now()}`,
+      name: 'Rotation Admin',
+      username: `rotadmin_${Date.now()}`,
+      email: oldCredEmail,
+      password: 'OldAdminPass!123',
+      role: 'superadmin',
+      emailVerified: true,
+    });
+
+    try {
+      const oldLogin = await request(app).post('/api/v1/admin/auth/login').send({
+        email: oldCredEmail,
+        password: 'OldAdminPass!123',
+      });
+      expect(oldLogin.status).toBe(200);
+      const staleToken = oldLogin.body.data.token;
+
+      // Rejects weak passwords under 8 characters
+      await expect(
+        updateAdminCredentials({
+          currentEmail: oldCredEmail,
+          password: 'short',
+        })
+      ).rejects.toThrow(/at least 8 characters/i);
+
+      // Updates email + password + bumps tokenVersion
+      const result = await updateAdminCredentials({
+        currentEmail: oldCredEmail,
+        email: newCredEmail,
+        password: 'NewAdminPass!456',
+      });
+      expect(result.previousEmail).toBe(oldCredEmail);
+      expect(result.email).toBe(newCredEmail);
+      expect(result.passwordUpdated).toBe(true);
+
+      // Old token and old credentials are rejected
+      const staleMe = await request(app)
+        .get('/api/v1/admin/me')
+        .set('Authorization', `Bearer ${staleToken}`);
+      expect(staleMe.status).toBe(401);
+
+      const failedOldLogin = await request(app).post('/api/v1/admin/auth/login').send({
+        email: oldCredEmail,
+        password: 'OldAdminPass!123',
+      });
+      expect(failedOldLogin.status).toBe(401);
+
+      // New credentials log in cleanly
+      const newLogin = await request(app).post('/api/v1/admin/auth/login').send({
+        email: newCredEmail,
+        password: 'NewAdminPass!456',
+      });
+      expect(newLogin.status).toBe(200);
+      expect(newLogin.body.data.admin.email).toBe(newCredEmail);
+    } finally {
+      await AdminAuditLog.deleteMany({ adminId: rotAdmin.id });
+      await User.deleteOne({ id: rotAdmin.id });
+    }
   });
 });

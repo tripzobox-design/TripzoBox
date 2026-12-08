@@ -10,6 +10,7 @@
     "seed": "tsx src/scripts/seed.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "bootstrap:admin": "tsx src/scripts/bootstrapAdmin.ts",
+    "admin:credentials": "tsx src/scripts/updateAdminCredentials.ts",
     "wipe:db": "tsx src/scripts/wipeDb.ts",
     "test": "vitest run --pool=forks --no-file-parallelism --hook-timeout 30000 --test-timeout 30000"
   },
