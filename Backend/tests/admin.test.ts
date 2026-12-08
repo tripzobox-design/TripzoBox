@@ -385,10 +385,13 @@ describe('TripzoBox Admin Control Panel — Integration & Security Tests', () =>
       'SpacedPass!99',
       '--role',
       'admin',
+      '--mongo-uri',
+      'mongodb+srv://user:pass@cluster.mongodb.net/tripzobox',
     ]);
     expect(parsedSpace.email).toBe('spaced@tripzobox.com');
     expect(parsedSpace.password).toBe('SpacedPass!99');
     expect(parsedSpace.role).toBe('admin');
+    expect(parsedSpace.mongoUri).toBe('mongodb+srv://user:pass@cluster.mongodb.net/tripzobox');
   });
 
   it('18. CLI updateAdminCredentials rotates login email & password and revokes prior admin tokens', async () => {

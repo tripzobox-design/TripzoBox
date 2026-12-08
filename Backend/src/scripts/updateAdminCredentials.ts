@@ -3,7 +3,6 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDB, disconnectDB } from '../config/db.js';
 import { User, IUser } from '../models/User.js';
 import { AdminAuditLog } from '../models/AdminAuditLog.js';
 
@@ -23,6 +22,7 @@ export interface UpdateAdminCredentialsInput {
   password?: string;
   name?: string;
   role?: AdminStaffRole;
+  mongoUri?: string;
 }
 
 export interface UpdateAdminCredentialsResult {
@@ -81,6 +81,7 @@ export function parseAdminCredentialArgs(
       flags['new-password'] || flags['password'] || env.ADMIN_NEW_PASSWORD || env.ADMIN_PASSWORD,
     name: flags['name'] || env.ADMIN_NAME,
     role,
+    mongoUri: flags['mongo-uri'] || flags['mongodb-uri'] || env.MONGODB_URI,
   };
 }
 
@@ -103,12 +104,16 @@ Direct Backend / Production (Render Shell):
   npm --prefix Backend run admin:credentials -- --email="newadmin@tripzobox.com" --password="YourNewStrongPassword!"
   node dist/scripts/updateAdminCredentials.js --email="newadmin@tripzobox.com" --password="YourNewStrongPassword!"
 
+Target MongoDB Atlas from Local Machine:
+  npm run admin:credentials -- --mongo-uri="mongodb+srv://<user>:<password>@<cluster>/tripzobox" --email="admin@tripzobox.com" --password="YourNewStrongPassword!"
+
 Flags:
   --current-email <email>   Target a specific admin email (optional when one superadmin exists)
   --email <email>           New admin login email (or target admin email when keeping email)
   --password <password>     New admin login password (minimum 8 characters)
   --name <name>             Optional admin display name
   --role <role>             Optional role (${ADMIN_STAFF_ROLES.join(' | ')})
+  --mongo-uri <uri>         Override MONGODB_URI (useful for MongoDB Atlas from local shell)
   --help, -h                Show this help text
 `);
 }
@@ -136,8 +141,27 @@ export async function updateAdminCredentials(
 
   let openedConnection = false;
   if (mongoose.connection.readyState !== 1) {
-    await connectDB();
-    openedConnection = true;
+    const targetUri =
+      (input.mongoUri || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/tripzobox').trim();
+    try {
+      const conn = await mongoose.connect(targetUri, {
+        autoIndex: true,
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+      });
+      openedConnection = true;
+      console.log(`[MongoDB] Connected to database: ${conn.connection.name} at ${conn.connection.host}`);
+    } catch (connErr: any) {
+      const msg = connErr?.message || String(connErr);
+      if (msg.includes('ECONNREFUSED') && targetUri.includes('127.0.0.1:27017')) {
+        throw new Error(
+          `Could not connect to local MongoDB at 127.0.0.1:27017 (Backend/.env uses local URI and no local mongod is running).\n` +
+            `  • To update Production (MongoDB Atlas), pass --mongo-uri="mongodb+srv://..." or run inside Render Shell where MONGODB_URI is already set.\n` +
+            `  • To update Local DB, start mongod on port 27017 first.`
+        );
+      }
+      throw new Error(`Unable to connect to MongoDB: ${msg}`);
+    }
   }
 
   try {
@@ -311,7 +335,7 @@ export async function updateAdminCredentials(
     };
   } finally {
     if (openedConnection) {
-      await disconnectDB().catch(() => {});
+      await mongoose.disconnect().catch(() => {});
     }
   }
 }
@@ -324,7 +348,7 @@ async function runCli(): Promise<void> {
     process.exit(0);
   }
 
-  let { currentEmail, email, password, name, role } = parsed;
+  let { currentEmail, email, password, name, role, mongoUri } = parsed;
 
   if (!email && password === undefined && !name && !role) {
     if (!process.stdin.isTTY) {
@@ -358,6 +382,7 @@ async function runCli(): Promise<void> {
     password,
     name,
     role,
+    mongoUri,
   });
 
   if (result.created) {
