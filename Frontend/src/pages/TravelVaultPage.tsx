@@ -1499,6 +1499,110 @@ export const TravelVaultPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Shared With Me Section */}
+            <div
+              data-testid="vault-overview-shared-with-me"
+              className="bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-6 shadow-xs space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-left min-w-0">
+                  <h2 className="font-heading font-bold text-base sm:text-lg text-gray-900">
+                    Shared With Me
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Documents shared with your account by companions and trusted contacts
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSharedTab('received');
+                    setView('shared');
+                    void refreshSharedWithMe().catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>View All ({sharedWithMe.length})</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {sharedWithMe.length > 0 ? (
+                  sharedWithMe.slice(0, 4).map((item) => (
+                    <div
+                      key={item.shareId}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-gray-200/90 bg-white hover:border-emerald-500/40 hover:shadow-2xs transition-all text-left"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center shrink-0">
+                          <FileText className="w-5 h-5 text-emerald-700" />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-bold text-gray-900 truncate font-heading">
+                            {item.document.name}
+                          </h4>
+                          <p className="text-xs text-gray-500 truncate mt-0.5">
+                            Shared by {item.owner.name}
+                            {item.owner.username ? ` (@${item.owner.username})` : ''}
+                            <span className="text-gray-300 mx-1">•</span>
+                            {item.document.referenceNumber || item.document.type}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                          <Globe className="w-3 h-3 text-emerald-600" />
+                          <span>{item.permission}</span>
+                        </span>
+                        <span className="text-xs text-gray-400 hidden sm:inline">
+                          {item.expires}
+                        </span>
+                        <div className="inline-flex items-center gap-1.5 ml-auto sm:ml-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewerSharedItem(item);
+                              setSelectedDocForViewer(item.document);
+                              setIsViewerOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Online</span>
+                          </button>
+                          {item.permission === 'View • Download' &&
+                            (item.document.fileUrl || item.document.thumbnailUrl) && (
+                              <button
+                                type="button"
+                                onClick={() => void handleDownloadDocument(item.document, '')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-emerald-700 text-xs font-semibold cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Download</span>
+                              </button>
+                            )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-8 text-center bg-gray-50/70 rounded-2xl border border-dashed border-gray-200 space-y-2.5">
+                    <Users className="w-8 h-8 text-gray-400 mx-auto" />
+                    <div>
+                      <p className="text-sm font-semibold text-gray-800">
+                        No documents shared with you yet
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Documents shared with you by companions and trusted contacts will appear here.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Bottom Trust & Security Banner */}
             <div className="rounded-2xl border border-gray-200/80 bg-gray-50/70 p-4 flex items-center justify-between flex-wrap gap-4 text-xs text-gray-600">
               <div className="flex items-center gap-3">
